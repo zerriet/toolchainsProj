@@ -7,11 +7,16 @@ late, and how much do airport conditions, inbound aircraft, and weather improve
 on the schedule alone?** The intended users are travelers and airport or airline
 operations staff.
 
-**Current status:** the January 2025 flight-data pipeline runs through download,
-normalization, Parquet storage, and DuckDB queries. Full-period acquisition,
-weather ingestion, inbound-leg processing, model training, and evaluation remain
-outstanding. The existing delay percentages are descriptive statistics, not
-model performance results.
+**Current status:** two pipelines live in this repository.
+
+- `src/toolchainproj/` is the January 2025 prototype. It covers download, normalization, Parquet,
+  DuckDB queries, and 21 unit tests.
+- `src/pit_model/` and `scripts/` are the full study. It covers all 36 months of 2023–2025, KPIT
+  weather, inbound-aircraft features, pandera checks, the baseline, logistic regression, and
+  gradient-boosted trees under rolling-origin evaluation, plus a 20-flight hand-check.
+
+Both reproduce the proposal's January 2025 counts exactly. Results are in
+[Full study: results](#results).
 
 ## Team and responsibilities
 
@@ -47,7 +52,163 @@ The proposal also calls for an explicitly leaky comparison and bootstrap
 intervals when assessing small improvements. The original proposal has no LLM
 component; two optional extensions are recorded below for team consideration.
 
-## Run the current pipeline
+## Full study (`src/pit_model/`, `scripts/`)
+
+### Reproduce every number
+
+Use Python 3.13 or later and [uv](https://docs.astral.sh/uv/). Run the commands from the repository
+root. No API keys are needed.
+
+```bash
+uv sync --locked
+uv run python scripts/download.py            # ~1 GB raw data -> data/raw/, verified against SHA256SUMS
+uv run python src/pit_model/pipeline.py      # -> data/clean/pit_departures.parquet, results/counts.csv
+uv run python src/pit_model/evaluate.py      # -> results/metrics_*.csv, predictions.parquet, reliability.png
+uv run python scripts/hand_check.py          # -> results/hand_check.md (20 flights recomputed from raw)
+```
+
+- `download.py` skips files that are already present and match `SHA256SUMS`.
+- `pipeline.py` stops on any pandera check failure.
+- `evaluate.py --folds 3 --n-boot 20` gives a quick check on the first three test months.
+
+MLflow runs are logged to `mlflow.db`. To browse them:
+`uv run mlflow ui --backend-store-uri sqlite:///mlflow.db`.
+`results/`, `data/`, and `mlflow.db` are Git-ignored; the commands above regenerate them.
+
+The repo was checked from a fresh branch. `counts.csv` is byte-identical to the original run, the first
+three folds match to 1e-12, all 20 hand-check flights match, and the 21 prototype tests pass.
+
+### Data
+
+| Source | What | License | Raw files |
+|---|---|---|---|
+| BTS On-Time Reporting (Reporting Carrier) | every US domestic flight, 2023–2025 | public domain | `data/raw/bts/bts_YYYY_MM.zip` (36) |
+| NOAA ASOS KPIT via Iowa Environmental Mesonet | METAR + specials, UTC | public domain | `data/raw/asos/kpit_YYYY.csv` (3) |
+| `airportsdata` package (+ 1 hand entry, PBI) | airport → IANA time zone | MIT | via `uv.lock` |
+
+IEM serves weather from a live database. If IEM re-processes a year, its checksum will change.
+The BTS files are static.
+
+Each step's row count goes to `results/counts.csv`. The main numbers:
+
+| Step | Rows |
+|---|---:|
+| Flights nationwide, 36 monthly files | 20,928,579 |
+| Legs touching PIT (departures + arrivals) | 258,269 |
+| Duplicates; DST-skipped or repeated local times | 0; 0 |
+| Legs with an impossible scheduled block time (caught by pandera, dropped) | 2 |
+| PIT departures | 129,136 |
+| Canceled, excluded from target (69 of them still carry a delay label) | 1,818 |
+| **Operated PIT departures in the modeling table** | **127,318** |
+| No inbound leg within 12 h / first flight of the day | 9,950 / 42,967 |
+| KPIT reports (1 duplicate timestamp removed) | 30,863 |
+| Blank gust filled as "no gust" / blank ceiling filled as "unlimited" (12,000 ft) | 25,942 / 20,743 |
+| Departures with no KPIT report in the 3 h before the cutoff | 0 |
+
+### Key decisions
+
+- **Target:** `DepDel15` for PIT departures that operated. Canceled flights are excluded by
+  `Cancelled == 1`, not by a missing label, because 69 canceled flights still carry a label.
+- **Time:** BTS times are local at each airport and ASOS times are UTC, so every time is converted to
+  UTC using each airport's own time zone. Actual times are computed as scheduled time + signed delay,
+  which avoids `hhmm` midnight wrap. When the scheduled arrival clock time is earlier than departure,
+  the flight is treated as landing the next day. Local times skipped (spring) or repeated (fall) by DST
+  are counted and dropped, never guessed.
+- **Cutoff C = scheduled departure − 2 h.** A feature may use only information timestamped before C.
+  Pandera stops the pipeline if an inbound or weather timestamp is not before C.
+
+| Tier | Features | Rule at C |
+|---|---|---|
+| 1 Schedule | scheduled hour, carrier, weekday, month, destination, distance, first flight of day | Known weeks ahead. "First flight" = no inbound of this tail landing at PIT earlier the same PIT local date |
+| 2 PIT today | earlier departures scheduled before C: count, count gone, mean delay and late share of those gone, count still waiting | A delay counts only if the flight actually left before C. A canceled flight counts as "waiting" |
+| 3 Inbound aircraft | status, known delay, scheduled turn time | Same tail's latest PIT arrival within 12 h. `arrived` (arrival delay), `airborne` (departure delay), `late_to_leave` (lower bound C − scheduled departure), `not_due`, `none` |
+| 4 Weather | last KPIT report strictly before C, ≤ 3 h old | Blank gust = sustained wind; blank ceiling = 12,000 ft; flagged `*_filled`. Other nulls stay null |
+| Leaky (comparison only) | whole-day PIT late rate, inbound final arrival delay, cancellation count, inbound canceled | Ignores C on purpose, to size what a careless pipeline would report |
+
+- **Cancellations:** BTS has no cancellation timestamp, so we cannot know whether a cancellation was
+  public at C. A canceled flight is treated as one that has not left, and a canceled inbound is judged
+  by its schedule only. Cancellation counts appear only in the leaky set. This matches the prototype's
+  treatment of `retrospective_same_day_prior_cancellations`.
+
+### Experiments
+
+- **Split:** rolling origin by month. Fold k trains on every month before test month k; the test months
+  are 2024-01 … 2025-12, giving 24 folds and 85,753 test flights (16.7% late). Never shuffled.
+- **Baseline:** the training-period delay rate for each (scheduled hour, carrier) cell. If a cell is
+  empty it falls back to the carrier rate, then the overall rate.
+- **Models:**
+  - Logistic regression: one-hot for categoricals (min frequency 20); median imputation with a
+    missing indicator and standardization for numerics.
+  - `HistGradientBoostingClassifier`: lr 0.05, 300 iterations, 31 leaves, min 50 samples per leaf,
+    L2 1.0, native categoricals, seed 0.
+  - All preprocessing is fit on the training fold only.
+- **Feature sets are cumulative:** t1, t1–t2, t1–t3, t1–t4, then t1–t4 plus the leaky features.
+  Every set is run for both models, giving 10 models plus the baseline per fold.
+- **Metrics:**
+  - ROC-AUC, PR-AUC, and Brier score, pooled over test months and per fold.
+  - The same metrics split before and after 09:00 PIT time.
+  - A 95% day-level bootstrap (300 resamples) of the model − baseline difference.
+  - A reliability diagram.
+
+### Results
+
+Pooled over 24 test months (85,753 flights):
+
+| Model, features | ROC-AUC | PR-AUC | Brier | ΔAUC vs baseline (95% day bootstrap) |
+|---|---:|---:|---:|---|
+| Baseline (hour × carrier) | 0.704 | 0.295 | 0.129 | — |
+| HGB, schedule | 0.709 | 0.332 | 0.128 | +0.000 … +0.010 |
+| HGB, + PIT today | 0.730 | 0.362 | 0.125 | +0.021 … +0.032 |
+| HGB, + inbound aircraft | 0.826 | 0.649 | 0.092 | +0.117 … +0.127 |
+| HGB, + weather | **0.830** | **0.653** | **0.091** | +0.122 … +0.132 |
+| HGB, leaky (ignores C) | 0.885 | 0.779 | 0.068 | — |
+| LR, schedule / + PIT / + inbound / + weather / leaky | 0.713 / 0.729 / 0.794 / 0.796 / 0.853 | | | |
+
+What the results show:
+
+- **The inbound aircraft carries almost all the gain.** When the inbound is `late_to_leave`, 78% of
+  departures are late; when it has already `arrived`, 6% are. Weather adds little on top.
+- **The fold-to-fold spread is about 0.02 AUC.** This is the honest error bar on month-to-month
+  performance.
+- **Failure case: morning flights.** Before 09:00, AUC goes only from 0.604 (baseline) to 0.649. After
+  09:00 it goes from 0.647 to 0.847. Morning aircraft usually overnighted at PIT, so there is no
+  same-day inbound to observe.
+- **Ignoring the cutoff would inflate AUC by a further 0.055.**
+- **The forecasts are calibrated.** The reliability diagram stays close to the diagonal for both the
+  baseline and HGB.
+- **A data decision changed the result.** Moving the cancellation signals into the leaky set cost
+  logistic regression 0.009 AUC (0.805 → 0.796), so LR had been leaning on that leak. HGB was
+  unchanged at 0.830.
+
+### Hand-check
+
+`scripts/hand_check.py` picks 20 hard flights and recomputes 23 fields for each from the raw files,
+using the `csv` module and `zoneinfo` and sharing no code with the pipeline. The flights cover DST
+days, Arizona, Mountain, and Pacific inbounds, red-eyes past midnight, canceled and diverted inbounds,
+an inbound landing 4 minutes before C, and a weather report at the cutoff minute.
+
+All 20 match on every field, and an injected one-field error is caught. Reading the traces raised
+three definition questions, written up in `results/hand_check.md`:
+
+1. **Inbound canceled the evening before.** 382 departures look "late to leave" by about 8 h, but only
+   17% are late, versus 82% for other late inbounds. This is observable at C, so it is not a leak. It
+   does let trees recover cancellations through the delay value, which may explain why HGB was
+   unaffected by the cancellation change.
+2. **Diverted inbound.** 84 departures have a diverted inbound, which stays `airborne` because it has
+   no arrival time. 80% of them are late.
+3. **Red-eye arrivals.** An inbound that lands at 00:35 means the next departure is not "first of day".
+   This is intended.
+
+### Open problems
+
+1. **Tail swaps.** BTS records the tail that actually flew, not the one assigned at C.
+2. **Overdue and diverted inbounds** (hand-check items 1–2). Decide whether to add honest
+   `overdue > X h` and `diverted` states.
+3. **Morning flights.** Find a signal that works when there is no same-day inbound.
+4. **One pipeline.** Port the prototype's unit tests to `src/pit_model/` and retire the duplicate
+   January code path once the team agrees.
+
+## January 2025 prototype (`src/toolchainproj/`)
 
 Use Python 3.13 or later and [uv](https://docs.astral.sh/uv/). Run commands from
 the repository root.
@@ -101,18 +262,18 @@ data rules in [dataPipelineJustification.md](dataPipelineJustification.md).
 | Stage | Status | Evidence or remaining work |
 |---|---|---|
 | Environment and package layout | Implemented | `uv.lock`, `.python-version`, importable package, and runnable module entry points |
-| Flight acquisition | Partial | January 2025 downloaded and extracted; automate all 36 months and add SHA256 verification |
+| Flight acquisition | Implemented (`scripts/download.py`) | 36 BTS months + 3 ASOS years, verified against `SHA256SUMS` |
 | PIT target and cancellation split | Implemented for January | 3,004 non-cancelled departures and 67 cancellations retained separately |
 | Data normalization | Implemented for PIT departures | Nullable numeric types, string identifiers, HHMM validation, UTC scheduled departures, and T−2h cutoffs |
 | Parquet storage | Implemented | Two monthly files; saving and reloading preserves values, nulls, and dtypes |
 | DuckDB analysis | Implemented | Direct SQL over Parquet; partition checks, daily summaries, and cancellation inspection |
-| Validation | Partial | Automated checks cover normalization, time boundaries, storage, and queries; add Pandera schemas and monthly audit records |
-| Processing at full study scale | Outstanding | Implement the proposed Polars processing and retain the inbound legs required for aircraft histories |
-| Schedule and same-day features | Partial | Cutoff timestamps and an exploratory cancellation proxy exist; complete schedule features and verify information availability |
-| Inbound-aircraft features | Outstanding | Match aircraft legs, handle missing tails and first flights, and establish what was known at T−2h |
-| Weather pipeline | Outstanding | Acquire KPIT observations, validate coverage and units, save Parquet, and match eligible reports to flight cutoffs |
-| Baseline and model training | Outstanding | Implement the hour × carrier baseline, logistic regression, and gradient-boosted trees |
-| Evaluation and experiment tracking | Outstanding | Rolling monthly folds, calibration and discrimination metrics, morning comparisons, uncertainty intervals, and MLflow provenance |
+| Validation | Implemented | Prototype unit tests (21); pandera schemas in `src/pit_model/checks.py`; per-step counts in `results/counts.csv`; 20-flight hand-check. Port the unit tests to `pit_model` |
+| Processing at full study scale | Implemented (`src/pit_model/pipeline.py`) | Polars + DuckDB over all 36 months, inbound legs retained |
+| Schedule and same-day features | Implemented | Tier 1 and tier 2; availability checked against the cutoff |
+| Inbound-aircraft features | Implemented | Tier 3; missing tails (0) and first flights handled. Open: tail swaps, overdue and diverted inbounds |
+| Weather pipeline | Implemented | KPIT ASOS; last report strictly before the cutoff, ≤ 3 h old; rule-based fills flagged |
+| Baseline and model training | Implemented (`src/pit_model/evaluate.py`) | Hour × carrier baseline, logistic regression, HGB |
+| Evaluation and experiment tracking | Implemented | 24 rolling folds, ROC/PR-AUC, Brier, reliability, before/after 09:00, day bootstrap, MLflow |
 | Optional LLM extensions | Under consideration | Advisory extraction and an LLM predictor comparison; neither is implemented or committed scope |
 
 ## Verified January 2025 checks
@@ -172,17 +333,10 @@ repository's current pipeline.
 
 ## Next development steps
 
-1. Add raw-file SHA256 verification and a monthly audit trail, then expand flight
-   acquisition beyond the January example. Add the proposed Polars and Pandera
-   stages with checks that row counts reconcile.
-2. Start the KPIT weather pipeline with January 2025 and a preceding observation
-   buffer. Inspect missing markers, units, duplicate reports, and coverage before
-   implementing the latest-eligible-report join and observation-age checks.
-3. Extract inbound legs and build feature tiers with explicit availability rules.
-   Hand-check approximately 20 flights end to end, including morning departures,
-   midnight, and daylight-saving boundaries.
-4. Establish the baseline and rolling evaluation before tuning models. Log runs
-   and compare each feature tier against the same folds and reference baseline.
+The original steps 1–4 (SHA256 verification, full-period Polars/Pandera processing,
+KPIT weather, inbound tiers with a 20-flight hand-check, baseline and rolling
+evaluation) are implemented in `src/pit_model/` and `scripts/`. What remains is listed
+under [Open problems](#open-problems).
 
 ## Optional LLM extensions to consider
 
@@ -260,10 +414,16 @@ submission status have not been verified here.
 | [queryData.py](src/toolchainproj/queryData.py) | Open Parquet-backed DuckDB views and run example SQL queries |
 | [main.py](src/toolchainproj/main.py) | Run the current January flight-data workflow |
 | [tests/](tests/) | Pipeline, storage, and SQL checks |
+| [scripts/download.py](scripts/download.py) | Full study: download all raw files and verify `SHA256SUMS` |
+| [src/pit_model/pipeline.py](src/pit_model/pipeline.py) | Full study: raw → UTC legs → modeling table with all four tiers; logs row counts |
+| [src/pit_model/checks.py](src/pit_model/checks.py) | Full study: pandera schemas (stop on failure) |
+| [src/pit_model/evaluate.py](src/pit_model/evaluate.py) | Full study: baseline, LR, HGB per tier; rolling folds, metrics, bootstrap, figure, MLflow |
+| [scripts/hand_check.py](scripts/hand_check.py) | Full study: 20 hard flights recomputed from raw, independent of the pipeline |
 | [dataPipelineJustification.md](dataPipelineJustification.md) | Detailed decisions, assumptions, verification rules, and AI-assistance disclosure |
 
 The project scope and team roles above follow Team 17's proposal. Course notes,
 the syllabus, and the proposal are stored locally under `resources/`, which is
 Git-ignored. OpenAI Codex assisted with the current pipeline, tests, and
 documentation, including this README; see the detailed disclosure in the
-justification document.
+justification document. Claude Code (Anthropic) assisted with `src/pit_model/`, `scripts/`, and the
+"Full study" sections of this README.
