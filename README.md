@@ -137,6 +137,40 @@ Run the automated checks:
 uv run python -m unittest discover -s tests -v
 ```
 
+## Print the modelling-team insights
+
+For one readable summary of the saved full-period handoff, run:
+
+```bash
+uv run python -m toolchainproj.dataInsights
+```
+
+This prints flight/label/cancellation counts, yearly delay rates, weather-report
+coverage, missing predictor counts, arrival-clock issues, independent-audit
+results, the first-fold execution check and modelling limitations. The delay
+rate is calculated from counts of operated targets, not all source rows.
+
+The single Python entry point is:
+
+```python
+from toolchainproj.dataInsights import print_modelling_summary
+
+print_modelling_summary()
+```
+
+The command reads `readiness.json`, `coverage_monthly.csv` and
+`readiness_manifest.json` under `results/study/`. It checks the two report hashes
+and reconciles their counts before printing. It displays the saved audit time;
+it does not download data, rebuild Parquet, train models, rerun validation or
+rewrite reports. To inspect a copied evidence folder, use
+`--results-dir path/to/evidence`.
+
+If reports are missing or you have changed/rebuilt the datasets, refresh the
+full audit with `uv run python scripts/check_modelling_readiness.py` first. That
+audit requires the completed pipeline, independent-check and first-fold
+artifacts. Detailed daily DuckDB queries remain available through
+`toolchainproj.queryData`; the summary is the normal modelling-team entry point.
+
 ## Run the optional study extension
 
 The useful changes from [`feature/full-pipeline-models` at `c5a8872`](https://github.com/zerriet/toolchainsProj/tree/c5a8872)
@@ -379,6 +413,7 @@ submission status have not been verified here.
 |---|---|
 | [loadData.py](src/toolchainproj/loadData.py) | Download/extract monthly flights, partition PIT records, and return normalized frames |
 | [processData.py](src/toolchainproj/processData.py) | Normalize fields, save Parquet, inspect exclusions, and calculate the retrospective proxy |
+| [dataInsights.py](src/toolchainproj/dataInsights.py) | Print the saved modelling-team insights through `print_modelling_summary()` or its module CLI |
 | [queryData.py](src/toolchainproj/queryData.py) | Open Parquet-backed DuckDB views and run example SQL queries |
 | [main.py](src/toolchainproj/main.py) | Run a selected month or inclusive year range, defaulting to 2023–2025 |
 | [study/](src/toolchainproj/study/) | Optional verified ingestion, feature construction, Pandera gates, independent audit, and evaluation |
