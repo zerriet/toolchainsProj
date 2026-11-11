@@ -5,6 +5,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 import pandas as pd
+import polars as pl
 
 from toolchainproj.processData import normalize_flight_data, save_normalized_flight_month
 from toolchainproj.queryData import connect_flight_data, run_example_queries
@@ -31,13 +32,13 @@ class DuckDBQueryTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         # A quoted filename must work without being interpolated into SQL.
         self.output_dir = Path(temporary.name) / "month's data"
-        self.departures = normalize_flight_data(pd.DataFrame([
+        self.departures = normalize_flight_data(pl.DataFrame([
             flight("2025-01-05", "0"),
             flight("2025-01-05", "1"),
             flight("2025-01-05", "1"),
             flight("2025-01-06", "1"),
         ]))
-        self.cancellations = normalize_flight_data(pd.DataFrame([
+        self.cancellations = normalize_flight_data(pl.DataFrame([
             flight("2025-01-05", "", "1"),
             flight("2025-01-05", "0", "1"),
             flight("2025-01-05", "1", "1"),
@@ -83,7 +84,7 @@ class DuckDBQueryTests(unittest.TestCase):
         self.assertEqual([path.read_bytes() for path in paths], original_bytes)
 
     def test_empty_cancellation_partition_is_queryable(self):
-        paths = self.save(self.cancellations.iloc[:0])
+        paths = self.save(self.cancellations.head(0))
         with connect_flight_data(*paths) as connection:
             results = run_example_queries(connection)
         counts = results["Partition checks"].set_index("partition")

@@ -1,106 +1,130 @@
 import csv
 from bisect import bisect_left
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-import pandas as pd
+import polars as pl
 
 
-def normalize_flight_data(flights: pd.DataFrame) -> pd.DataFrame:
-    """Normalize raw PIT records into a typed copy, without scaling or imputing."""
+def normalize_flight_data(flights: pl.DataFrame) -> pl.DataFrame:
+    """Normalize raw PIT records with Polars, without scaling or imputing.
+
+    Expressions operate on whole columns. with_columns returns a new frame;
+    identifiers stay strings unless explicitly listed as numeric below.
+    """
     required = {"Origin", "Cancelled", "DepDel15", "FlightDate", "CRSDepTime"}
     missing = required - set(flights.columns)
     if missing:
         raise ValueError(f"Missing required columns: {sorted(missing)}")
 
-    normalized = flights.copy()
-    for column in normalized.columns:
-        # Nullable strings preserve identifiers, leading zeroes, and real missingness.
-        values = normalized[column].astype("string").str.strip()
-        normalized[column] = values.mask(values.eq(""), pd.NA)
+    normalized = flights.with_columns(
+        pl.all().cast(pl.String).str.strip_chars().replace("", None)
+    )
+    unnamed = [c for c in normalized.columns if c == "" or c.startswith("Unnamed:")]
+    for column in unnamed:
+        if normalized[column].null_count() != normalized.height:
+            raise ValueError(f"Unnamed column {column!r} contains data")
+    normalized = normalized.drop(unnamed)
 
-    for column in list(normalized.columns):
-        if column == "" or str(column).startswith("Unnamed:"):
-            if normalized[column].notna().any():
-                raise ValueError(f"Unnamed column {column!r} contains data")
-            normalized = normalized.drop(columns=column)
-
-    if normalized["Origin"].isna().any() or not normalized["Origin"].eq("PIT").all():
+    if normalized["Origin"].null_count() or not (normalized["Origin"] == "PIT").all():
         raise ValueError("Timezone normalization currently supports PIT departures only")
 
     binary_columns = ("Cancelled", "Diverted", "DepDel15", "ArrDel15", "DivReachedDest")
-    for column in binary_columns:
-        if column in normalized:
-            values = pd.to_numeric(normalized[column], errors="raise")
-            if not values.dropna().isin([0, 1]).all():
-                raise ValueError(f"{column} must contain only 0, 1, or missing values")
-            normalized[column] = values.astype("Int8")
-    if normalized["Cancelled"].isna().any():
-        raise ValueError("Cancelled must not be missing")
-    operated = normalized["Cancelled"].eq(0)
-    if normalized.loc[operated, "DepDel15"].isna().any():
-        raise ValueError("Non-cancelled departures must have a DepDel15 label")
-
     integer_columns = (
         "Year", "Quarter", "Month", "DayofMonth", "DayOfWeek", "Flights",
         "DepartureDelayGroups", "ArrivalDelayGroups", "DistanceGroup", "DivAirportLandings",
         "retrospective_same_day_prior_cancellations",
     )
-    for column in integer_columns:
-        if column in normalized:
-            normalized[column] = pd.to_numeric(normalized[column], errors="raise").astype("Int64")
-
     measurement_columns = (
         "DepDelay", "DepDelayMinutes", "ArrDelay", "ArrDelayMinutes",
         "TaxiOut", "TaxiIn", "CRSElapsedTime", "ActualElapsedTime", "AirTime", "Distance",
         "CarrierDelay", "WeatherDelay", "NASDelay", "SecurityDelay", "LateAircraftDelay",
         "TotalAddGTime", "LongestAddGTime", "DivActualElapsedTime", "DivArrDelay", "DivDistance",
-    )
-    diversion_measurements = tuple(
+    ) + tuple(
         f"Div{number}{suffix}"
         for number in range(1, 6)
         for suffix in ("TotalGTime", "LongestGTime")
     )
-    for column in measurement_columns + diversion_measurements:
-        if column in normalized:
-            normalized[column] = pd.to_numeric(normalized[column], errors="raise").astype("Float64")
-
     time_columns = (
         "CRSDepTime", "DepTime", "CRSArrTime", "ArrTime", "WheelsOff", "WheelsOn", "FirstDepTime",
     ) + tuple(f"Div{number}Wheels{event}" for number in range(1, 6) for event in ("On", "Off"))
-    for column in time_columns:
-        if column not in normalized:
-            continue
-        present = normalized[column].dropna()
-        if not present.str.fullmatch(r"[0-9]{1,4}").all():
-            raise ValueError(f"{column} must contain HHMM clock times")
-        values = pd.to_numeric(present, errors="raise")
-        valid = values.eq(2400) | (values.between(0, 2359) & values.mod(100).lt(60))
-        if not valid.all():
-            raise ValueError(f"Invalid HHMM value in {column}")
-        normalized[column] = normalized[column].str.zfill(4)
 
-    if normalized[["FlightDate", "CRSDepTime"]].isna().any().any():
-        raise ValueError("FlightDate and CRSDepTime must not be missing")
-    normalized["FlightDate"] = pd.to_datetime(
-        normalized["FlightDate"], format="%Y-%m-%d", errors="raise"
-    )
-    schedules = [
-        _pit_schedule_utc({"FlightDate": date.strftime("%Y-%m-%d"), "CRSDepTime": time})
-        for date, time in zip(normalized["FlightDate"], normalized["CRSDepTime"])
-    ]
-    normalized["scheduled_departure_utc"] = pd.Series(
-        schedules, index=normalized.index, dtype="datetime64[ns, UTC]"
-    )
-    normalized["prediction_cutoff_utc"] = normalized["scheduled_departure_utc"] - pd.Timedelta(hours=2)
+    try:
+        # BTS serializes integers as e.g. "1.00". Validate before casting because
+        # a float-to-integer cast alone could silently truncate fractional values.
+        for column in binary_columns + integer_columns:
+            if column not in normalized.columns:
+                continue
+            values = normalized[column].cast(pl.Float64, strict=True)
+            if column in binary_columns:
+                invalid = values.is_not_null() & ~values.is_in([0.0, 1.0])
+            else:
+                invalid = values.is_not_null() & (~values.is_finite() | (values != values.floor()))
+            if invalid.any():
+                raise ValueError(f"Invalid integer or binary value in {column}")
+            dtype = pl.Int8 if column in binary_columns else pl.Int64
+            normalized = normalized.with_columns(values.cast(dtype, strict=True).alias(column))
+
+        normalized = normalized.with_columns(
+            pl.col(c).cast(pl.Float64, strict=True) for c in measurement_columns
+            if c in normalized.columns
+        )
+        # A Float64 type also accepts NaN and infinity. Only finite measurements
+        # or null are meaningful here; keep blanks distinct from numeric values.
+        for column in measurement_columns:
+            if column not in normalized.columns:
+                continue
+            values = normalized[column]
+            if (values.is_not_null() & ~values.is_finite()).any():
+                raise ValueError(f"{column} must contain finite numbers or missing values")
+        if normalized["Cancelled"].null_count():
+            raise ValueError("Cancelled must not be missing")
+        if normalized.filter((pl.col("Cancelled") == 0) & pl.col("DepDel15").is_null()).height:
+            raise ValueError("Non-cancelled departures must have a DepDel15 label")
+
+        for column in time_columns:
+            if column not in normalized.columns:
+                continue
+            values = normalized[column].drop_nulls()
+            if not values.str.contains(r"^[0-9]{1,4}$").all():
+                raise ValueError(f"{column} must contain HHMM clock times")
+            numbers = values.cast(pl.Int32, strict=True)
+            valid = (numbers == 2400) | (numbers.is_between(0, 2359) & (numbers % 100 < 60))
+            if not valid.all():
+                raise ValueError(f"Invalid HHMM value in {column}")
+            normalized = normalized.with_columns(pl.col(column).str.pad_start(4, "0"))
+
+        if normalized["FlightDate"].null_count() or normalized["CRSDepTime"].null_count():
+            raise ValueError("FlightDate and CRSDepTime must not be missing")
+        normalized = normalized.with_columns(
+            pl.col("FlightDate").str.strptime(pl.Datetime("us"), "%Y-%m-%d", strict=True)
+        )
+        # Add HHMM to local midnight first, so 2400 means next-day midnight.
+        # Attach the PIT timezone before converting to UTC; reject DST ambiguity.
+        hhmm = pl.col("CRSDepTime").cast(pl.Int32)
+        local_schedule = pl.col("FlightDate") + pl.duration(
+            hours=hhmm // 100, minutes=hhmm % 100
+        )
+        normalized = normalized.with_columns(
+            local_schedule.dt.replace_time_zone(
+                "America/New_York", ambiguous="raise", non_existent="raise"
+            )
+            .dt.convert_time_zone("UTC")
+            .cast(pl.Datetime("ns", "UTC"))
+            .alias("scheduled_departure_utc")
+        ).with_columns(
+            (pl.col("scheduled_departure_utc") - pl.duration(hours=2, time_unit="ns"))
+            .alias("prediction_cutoff_utc")
+        )
+    except pl.exceptions.PolarsError as error:
+        raise ValueError(f"Invalid flight data: {error}") from error
     return normalized
 
 
 def save_normalized_flight_month(
-    departures: pd.DataFrame,
-    cancellations: pd.DataFrame,
+    departures: pl.DataFrame,
+    cancellations: pl.DataFrame,
     year: int,
     month: int,
     output_dir: Path = Path("data/flights/processed"),
@@ -115,7 +139,7 @@ def save_normalized_flight_month(
     for frame, path in ((departures, departures_path), (cancellations, cancellations_path)):
         # Publish each file only after its complete Parquet payload is written.
         temporary = path.with_suffix(".parquet.part")
-        frame.to_parquet(temporary, engine="pyarrow", compression="snappy", index=False)
+        frame.write_parquet(temporary, compression="snappy")
         temporary.replace(path)
         print(f"Saved {len(frame)} rows to {path}")
     return departures_path, cancellations_path
@@ -147,32 +171,10 @@ def extract_pit_cancelled_with_departure_labels(csv_path: Path) -> list[dict[str
         ]
 
 
-def _pit_schedule_utc(flight: dict[str, str]) -> datetime:
-    """Convert a PIT local schedule to UTC; reject ambiguous or nonexistent times."""
-    hhmm = flight["CRSDepTime"].strip()
-    if not hhmm.isdigit():
-        raise ValueError(f"Invalid CRSDepTime: {hhmm!r}")
-    value = int(hhmm)
-    if value != 2400 and not (0 <= value < 2400 and value % 100 < 60):
-        raise ValueError(f"Invalid CRSDepTime: {hhmm!r}")
-
-    local = datetime.fromisoformat(flight["FlightDate"]).replace(hour=0, minute=0)
-    local += timedelta(hours=value // 100, minutes=value % 100)
-    pit_timezone = ZoneInfo("America/New_York")
-    possible_times = set()
-    for fold in (0, 1):
-        utc = local.replace(tzinfo=pit_timezone, fold=fold).astimezone(timezone.utc)
-        if utc.astimezone(pit_timezone).replace(tzinfo=None) == local:
-            possible_times.add(utc)
-    if len(possible_times) != 1:
-        raise ValueError(f"Ambiguous or nonexistent PIT schedule: {local}")
-    return possible_times.pop()
-
-
 def add_retrospective_cancellation_feature(
-    departures: pd.DataFrame,
-    cancellations: pd.DataFrame,
-) -> pd.DataFrame:
+    departures: pl.DataFrame,
+    cancellations: pl.DataFrame,
+) -> pl.DataFrame:
     """Count same-day cancellations scheduled strictly before each flight's T-2h.
 
     Final BTS cancellation status may have become known after T-2h. This is a
@@ -181,24 +183,24 @@ def add_retrospective_cancellation_feature(
     """
     cancellation_schedules = defaultdict(list)
     for frame, expected_flag in ((departures, 0), (cancellations, 1)):
-        if frame[["Origin", "Cancelled", "scheduled_departure_utc", "prediction_cutoff_utc"]].isna().any().any():
+        required = ["Origin", "Cancelled", "scheduled_departure_utc", "prediction_cutoff_utc"]
+        if any(frame[column].null_count() for column in required):
             raise ValueError("Feature inputs must have populated origin, status, and schedule timestamps")
-        if not frame["Origin"].eq("PIT").all() or not frame["Cancelled"].eq(expected_flag).all():
+        if not (frame["Origin"] == "PIT").all() or not (frame["Cancelled"] == expected_flag).all():
             raise ValueError("Target and cancellation inputs must contain the correct PIT partition")
 
+    pit_timezone = ZoneInfo("America/New_York")
     for scheduled in cancellations["scheduled_departure_utc"]:
-        local_date = scheduled.tz_convert("America/New_York").date()
+        local_date = scheduled.astimezone(pit_timezone).date()
         cancellation_schedules[local_date].append(scheduled)
     for schedules in cancellation_schedules.values():
         schedules.sort()
 
     counts = []
-    for scheduled, cutoff in zip(departures["scheduled_departure_utc"], departures["prediction_cutoff_utc"]):
-        local_date = scheduled.tz_convert("America/New_York").date()
-        count = bisect_left(cancellation_schedules.get(local_date, []), cutoff)
-        counts.append(count)
-    result = departures.copy()
-    result["retrospective_same_day_prior_cancellations"] = pd.Series(
-        counts, index=result.index, dtype="Int64"
+    schedules_and_cutoffs = departures.select("scheduled_departure_utc", "prediction_cutoff_utc")
+    for scheduled, cutoff in schedules_and_cutoffs.iter_rows():
+        local_date = scheduled.astimezone(pit_timezone).date()
+        counts.append(bisect_left(cancellation_schedules.get(local_date, []), cutoff))
+    return departures.with_columns(
+        pl.Series("retrospective_same_day_prior_cancellations", counts, dtype=pl.Int64)
     )
-    return result

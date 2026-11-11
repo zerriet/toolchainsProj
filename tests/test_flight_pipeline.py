@@ -7,11 +7,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-import pandas as pd
+import polars as pl
+from polars.testing import assert_frame_equal
 
 from toolchainproj.loadData import load_flight_month
 from toolchainproj.processData import (
-    _pit_schedule_utc,
     add_retrospective_cancellation_feature,
     normalize_flight_data,
     save_normalized_flight_month,
@@ -29,7 +29,7 @@ def flight(date="2025-01-05", time="1000", cancelled="0.00", label="0.00", origi
 
 
 def normalized_rows(rows):
-    return normalize_flight_data(pd.DataFrame(rows, columns=flight().keys()))
+    return normalize_flight_data(pl.DataFrame(rows, schema={name: pl.String for name in flight()}))
 
 
 class FlightLoadingTests(unittest.TestCase):
@@ -57,21 +57,21 @@ class FlightLoadingTests(unittest.TestCase):
             flight(origin="JFK"),
         ]
         departures, cancellations = self.load_rows(rows)
-        self.assertIsInstance(departures, pd.DataFrame)
+        self.assertIsInstance(departures, pl.DataFrame)
         self.assertEqual(len(departures), 2)
-        self.assertTrue(departures["Cancelled"].eq(0).all())
-        self.assertEqual(departures["DepDel15"].tolist(), [0, 1])
+        self.assertTrue((departures["Cancelled"] == 0).all())
+        self.assertEqual(departures["DepDel15"].to_list(), [0, 1])
         self.assertEqual(len(cancellations), 3)
-        self.assertTrue(cancellations["Cancelled"].eq(1).all())
-        self.assertTrue(pd.isna(cancellations["DepDel15"].iloc[0]))
-        self.assertEqual(cancellations["DepDel15"].iloc[1:].tolist(), [0, 1])
+        self.assertTrue((cancellations["Cancelled"] == 1).all())
+        self.assertTrue(cancellations["DepDel15"][0] is None)
+        self.assertEqual(cancellations["DepDel15"][1:].to_list(), [0, 1])
 
     def test_empty_partition_keeps_normalized_schema(self):
         departures, cancellations = self.load_rows([flight()])
-        self.assertTrue(cancellations.empty)
-        self.assertEqual(departures.columns.tolist(), cancellations.columns.tolist())
+        self.assertTrue(cancellations.is_empty())
+        self.assertEqual(departures.columns, cancellations.columns)
         self.assertEqual(str(cancellations["DepDel15"].dtype), "Int8")
-        self.assertEqual(str(cancellations["scheduled_departure_utc"].dtype), "datetime64[ns, UTC]")
+        self.assertEqual(cancellations.schema["scheduled_departure_utc"], pl.Datetime("ns", "UTC"))
 
     def test_non_cancelled_missing_or_invalid_labels_fail(self):
         for label in ("", " ", "2", "nan"):
@@ -88,6 +88,26 @@ class FlightLoadingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Missing required columns"):
             self.load_rows([row])
 
+    def test_csv_scan_preserves_identifiers_and_normalizes_whitespace(self):
+        departures, _ = self.load_rows([
+            {**flight(origin=" PIT "), "Flight_Number_Reporting_Airline": "0007", "Tail_Number": "NA"}
+        ])
+        self.assertEqual(departures["Flight_Number_Reporting_Airline"][0], "0007")
+        self.assertEqual(departures["Tail_Number"][0], "NA")
+        self.assertEqual(departures["Origin"][0], "PIT")
+
+    def test_no_pit_rows_preserves_both_empty_partition_schemas(self):
+        departures, cancellations = self.load_rows([flight(origin="JFK")])
+        self.assertTrue(departures.is_empty())
+        self.assertTrue(cancellations.is_empty())
+        self.assertEqual(departures.schema, cancellations.schema)
+        self.assertEqual(departures.schema["DepDel15"], pl.Int8)
+
+    def test_wrong_source_month_is_not_published_under_requested_month(self):
+        for date in ("2024-01-05", "2025-02-05"):
+            with self.subTest(date=date), self.assertRaisesRegex(ValueError, "outside requested month"):
+                self.load_rows([flight(date=date)])
+
 
 class CancellationFeatureTests(unittest.TestCase):
     def test_cutoff_day_boundaries_and_original_rows_preserved(self):
@@ -102,13 +122,13 @@ class CancellationFeatureTests(unittest.TestCase):
         departures_df = normalized_rows(departures)
         results = add_retrospective_cancellation_feature(departures_df, normalized_rows(cancellations))
         field = "retrospective_same_day_prior_cancellations"
-        self.assertEqual(results[field].tolist(), [1, 0, 0])
+        self.assertEqual(results[field].to_list(), [1, 0, 0])
         self.assertNotIn(field, departures_df.columns)
         self.assertEqual(str(results[field].dtype), "Int64")
 
     def test_no_cancellations_gives_zero(self):
         result = add_retrospective_cancellation_feature(normalized_rows([flight()]), normalized_rows([]))
-        self.assertEqual(result["retrospective_same_day_prior_cancellations"].iloc[0], 0)
+        self.assertEqual(result["retrospective_same_day_prior_cancellations"][0], 0)
 
     def test_spring_clock_change_uses_two_elapsed_hours(self):
         departures = [flight(date="2025-03-09", time="0400")]
@@ -118,11 +138,11 @@ class CancellationFeatureTests(unittest.TestCase):
             flight(date="2025-03-09", time="0130", cancelled="1"),
         ]
         result = add_retrospective_cancellation_feature(normalized_rows(departures), normalized_rows(cancellations))
-        self.assertEqual(result["retrospective_same_day_prior_cancellations"].iloc[0], 1)
+        self.assertEqual(result["retrospective_same_day_prior_cancellations"][0], 1)
 
     def test_midnight_rolls_to_next_local_day(self):
         self.assertEqual(
-            _pit_schedule_utc(flight(date="2025-01-05", time="2400")),
+            normalized_rows([flight(date="2025-01-05", time="2400")])["scheduled_departure_utc"][0],
             datetime(2025, 1, 6, 5, tzinfo=timezone.utc),
         )
 
@@ -130,7 +150,7 @@ class CancellationFeatureTests(unittest.TestCase):
         cases = [("2025-11-02", "0130"), ("2025-03-09", "0230"), ("2025-01-05", "1260")]
         for date, time in cases:
             with self.subTest(date=date, time=time), self.assertRaises(ValueError):
-                _pit_schedule_utc(flight(date=date, time=time))
+                normalized_rows([flight(date=date, time=time)])
 
     def test_feature_rejects_mixed_target_and_cancellation_inputs(self):
         with self.assertRaises(ValueError):
@@ -141,10 +161,10 @@ class CancellationFeatureTests(unittest.TestCase):
 
 class ParquetStorageTests(unittest.TestCase):
     def test_round_trip_preserves_values_types_missingness_and_utc(self):
-        departures = normalize_flight_data(pd.DataFrame([
+        departures = normalize_flight_data(pl.DataFrame([
             {**flight(), "Flight_Number_Reporting_Airline": "0007", "DepDelay": "-2.00"},
         ]))
-        cancellations = normalize_flight_data(pd.DataFrame([
+        cancellations = normalize_flight_data(pl.DataFrame([
             {**flight(cancelled="1", label=""), "Flight_Number_Reporting_Airline": "0042", "DepDelay": ""},
         ]))
         with tempfile.TemporaryDirectory() as directory:
@@ -154,14 +174,14 @@ class ParquetStorageTests(unittest.TestCase):
             self.assertEqual(paths[0].name, "pit_departures_2025_01.parquet")
             self.assertEqual(paths[1].name, "pit_cancellations_2025_01.parquet")
             for frame, path in zip((departures, cancellations), paths):
-                pd.testing.assert_frame_equal(pd.read_parquet(path), frame)
+                assert_frame_equal(pl.read_parquet(path), frame)
             self.assertFalse(list(output_dir.glob("*.part")))
 
             # A rerun replaces the existing partition rather than appending rows.
-            empty_cancellations = cancellations.iloc[:0]
+            empty_cancellations = cancellations.head(0)
             with redirect_stdout(io.StringIO()):
                 save_normalized_flight_month(departures, empty_cancellations, 2025, 1, output_dir)
-            pd.testing.assert_frame_equal(pd.read_parquet(paths[1]), empty_cancellations)
+            assert_frame_equal(pl.read_parquet(paths[1]), empty_cancellations)
 
 
 class NormalizationTests(unittest.TestCase):
@@ -170,46 +190,59 @@ class NormalizationTests(unittest.TestCase):
             {**flight(), "Tail_Number": "NA", "Flight_Number_Reporting_Airline": "0007", "DepDelay": "-2.00", "ArrDelay": "", "": ""},
             {**flight(cancelled="1", label=""), "Tail_Number": "  ", "Flight_Number_Reporting_Airline": "0042", "DepDelay": "", "ArrDelay": "", "": ""},
         ]
-        original = pd.DataFrame(rows, index=[10, 20])
-        snapshot = original.copy(deep=True)
+        original = pl.DataFrame(rows)
+        snapshot = original.clone()
         normalized = normalize_flight_data(original)
-        pd.testing.assert_frame_equal(original, snapshot)
-        self.assertEqual(normalized.index.tolist(), [10, 20])
+        assert_frame_equal(original, snapshot)
         self.assertNotIn("", normalized.columns)
-        self.assertEqual(normalized.loc[10, "DepDel15"], 0)
-        self.assertTrue(pd.isna(normalized.loc[20, "DepDel15"]))
+        self.assertEqual(normalized["DepDel15"][0], 0)
+        self.assertTrue(normalized["DepDel15"][1] is None)
         self.assertEqual(str(normalized["DepDel15"].dtype), "Int8")
         self.assertEqual(str(normalized["DepDelay"].dtype), "Float64")
-        self.assertEqual(normalized.loc[10, "DepDelay"], -2)
-        self.assertTrue(pd.isna(normalized.loc[20, "DepDelay"]))
-        self.assertTrue(normalized["ArrDelay"].isna().all())
-        self.assertEqual(normalized.loc[10, "Tail_Number"], "NA")
-        self.assertTrue(pd.isna(normalized.loc[20, "Tail_Number"]))
-        self.assertEqual(normalized.loc[10, "Flight_Number_Reporting_Airline"], "0007")
-        self.assertEqual(str(normalized["Flight_Number_Reporting_Airline"].dtype), "string")
+        self.assertEqual(normalized["DepDelay"][0], -2)
+        self.assertTrue(normalized["DepDelay"][1] is None)
+        self.assertTrue(normalized["ArrDelay"].null_count() == 2)
+        self.assertEqual(normalized["Tail_Number"][0], "NA")
+        self.assertTrue(normalized["Tail_Number"][1] is None)
+        self.assertEqual(normalized["Flight_Number_Reporting_Airline"][0], "0007")
+        self.assertEqual(str(normalized["Flight_Number_Reporting_Airline"].dtype), "String")
 
     def test_clock_padding_dates_and_utc_cutoff(self):
         row = {**flight(time="659"), "ArrTime": "2400"}
-        normalized = normalize_flight_data(pd.DataFrame([row]))
-        self.assertEqual(normalized.loc[0, "CRSDepTime"], "0659")
-        self.assertEqual(normalized.loc[0, "ArrTime"], "2400")
-        self.assertEqual(normalized.loc[0, "FlightDate"], pd.Timestamp("2025-01-05"))
-        self.assertEqual(normalized.loc[0, "scheduled_departure_utc"], pd.Timestamp("2025-01-05 11:59Z"))
-        self.assertEqual(normalized.loc[0, "prediction_cutoff_utc"], pd.Timestamp("2025-01-05 09:59Z"))
+        normalized = normalize_flight_data(pl.DataFrame([row]))
+        self.assertEqual(normalized["CRSDepTime"][0], "0659")
+        self.assertEqual(normalized["ArrTime"][0], "2400")
+        self.assertEqual(normalized["FlightDate"][0], datetime(2025, 1, 5))
+        self.assertEqual(normalized["scheduled_departure_utc"][0], datetime(2025, 1, 5, 11, 59, tzinfo=timezone.utc))
+        self.assertEqual(normalized["prediction_cutoff_utc"][0], datetime(2025, 1, 5, 9, 59, tzinfo=timezone.utc))
 
     def test_populated_unnamed_column_is_not_silently_discarded(self):
         with self.assertRaisesRegex(ValueError, "Unnamed column"):
-            normalize_flight_data(pd.DataFrame([{**flight(), "": "unexpected"}]))
+            normalize_flight_data(pl.DataFrame([{**flight(), "": "unexpected"}]))
 
     def test_malformed_measurement_is_not_silently_converted_to_missing(self):
-        with self.assertRaises(ValueError):
-            normalize_flight_data(pd.DataFrame([{**flight(), "DepDelay": "oops"}]))
+        for value in ("oops", "NaN", "nan"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                normalize_flight_data(pl.DataFrame([{**flight(), "DepDelay": value}]))
+
+    def test_fractional_calendar_values_are_not_truncated(self):
+        for value in ("1.5", "NaN", "inf"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                normalize_flight_data(pl.DataFrame([{**flight(), "Month": value}]))
+
+    def test_infinite_measurements_are_rejected_including_diversion_fields(self):
+        for column in ("DepDelay", "Div1TotalGTime"):
+            for value in ("inf", "-inf", "Infinity", "-Infinity"):
+                with self.subTest(column=column, value=value), self.assertRaisesRegex(
+                    ValueError, "finite numbers"
+                ):
+                    normalize_flight_data(pl.DataFrame([{**flight(), column: value}]))
 
     def test_invalid_flags_and_times_are_rejected(self):
         cases = [{"Diverted": "2"}, {"DepTime": "1260"}, {"FlightDate": "not-a-date"}]
         for changes in cases:
             with self.subTest(changes=changes), self.assertRaises(ValueError):
-                normalize_flight_data(pd.DataFrame([{**flight(), **changes}]))
+                normalize_flight_data(pl.DataFrame([{**flight(), **changes}]))
 
     def test_other_airports_are_not_assigned_pit_timezone(self):
         with self.assertRaisesRegex(ValueError, "PIT departures only"):

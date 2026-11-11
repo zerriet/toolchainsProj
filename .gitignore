@@ -15,3 +15,9 @@ data/
 # Static resources
 resources
 data
+
+# Local model experiments and generated reports
+results/
+mlruns/
+mlartifacts/
+mlflow.db

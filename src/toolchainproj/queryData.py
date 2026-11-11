@@ -1,7 +1,10 @@
+import argparse
 from pathlib import Path
 
 import duckdb
 import pandas as pd
+
+from .loadData import flight_months
 
 
 EXAMPLE_QUERIES = {
@@ -62,14 +65,21 @@ EXAMPLE_QUERIES = {
 
 
 def connect_flight_data(
-    departures_path: Path,
-    cancellations_path: Path,
+    departures_path: Path | list[Path],
+    cancellations_path: Path | list[Path],
 ) -> duckdb.DuckDBPyConnection:
-    """Open an in-memory DuckDB connection with views over both Parquet files.
+    """Open views over one monthly pair or explicit lists of monthly Parquet files.
 
     Use as a context manager so the connection is closed after querying.
     """
-    for path in (departures_path, cancellations_path):
+    departures_paths = [departures_path] if isinstance(departures_path, Path) else departures_path
+    cancellations_paths = [cancellations_path] if isinstance(cancellations_path, Path) else cancellations_path
+    if not departures_paths or len(departures_paths) != len(cancellations_paths):
+        raise ValueError("Provide the same nonzero number of departure and cancellation files")
+    for paths in (departures_paths, cancellations_paths):
+        if len(set(paths)) != len(paths):
+            raise ValueError("Duplicate Parquet paths would double-count flight records")
+    for path in departures_paths + cancellations_paths:
         if not path.is_file():
             raise FileNotFoundError(f"Parquet file not found: {path}")
 
@@ -77,8 +87,8 @@ def connect_flight_data(
     try:
         connection.execute("SET TimeZone = 'UTC'")
         # Views refer to the Parquet files; they do not copy them into tables.
-        connection.read_parquet(str(departures_path)).create_view("departures")
-        connection.read_parquet(str(cancellations_path)).create_view("cancellations")
+        connection.read_parquet([str(path) for path in departures_paths]).create_view("departures")
+        connection.read_parquet([str(path) for path in cancellations_paths]).create_view("cancellations")
     except Exception:
         connection.close()
         raise
@@ -99,13 +109,31 @@ def print_example_queries(connection: duckdb.DuckDBPyConnection) -> None:
         print(result.head(10).to_string(index=False))
 
 
-def main() -> None:
-    """Query existing January 2025 files without rerunning acquisition or cleaning."""
-    output_dir = Path("data/flights/processed")
-    with connect_flight_data(
-        output_dir / "pit_departures_2025_01.parquet",
-        output_dir / "pit_cancellations_2025_01.parquet",
-    ) as connection:
+def connect_flight_period(
+    start_year: int = 2023,
+    end_year: int = 2025,
+    month: int | None = None,
+    output_dir: Path = Path("data/flights/processed"),
+) -> duckdb.DuckDBPyConnection:
+    """Query an exact period; require every selected monthly pair to exist."""
+    months = flight_months(start_year, end_year, month)
+    departures = [output_dir / f"pit_departures_{year}_{m:02d}.parquet" for year, m in months]
+    cancellations = [output_dir / f"pit_cancellations_{year}_{m:02d}.parquet" for year, m in months]
+    return connect_flight_data(departures, cancellations)
+
+
+def main(argv: list[str] | None = None) -> None:
+    """Query an existing period without downloading or normalizing source files."""
+    parser = argparse.ArgumentParser(description="Query PIT Parquet files (default: 2023–2025).")
+    parser.add_argument("--start-year", type=int, default=2023)
+    parser.add_argument("--end-year", type=int, default=2025)
+    parser.add_argument("--month", type=int, help="Query one month; start/end year must match.")
+    args = parser.parse_args(argv)
+    try:
+        flight_months(args.start_year, args.end_year, args.month)
+    except ValueError as error:
+        parser.error(str(error))
+    with connect_flight_period(args.start_year, args.end_year, args.month) as connection:
         print_example_queries(connection)
 
 

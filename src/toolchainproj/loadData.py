@@ -1,18 +1,37 @@
-import csv
+import hashlib
 import shutil
 import zipfile
 from pathlib import Path
 from urllib.request import urlretrieve
 
-import pandas as pd
+import polars as pl
 
 from .processData import normalize_flight_data
+
+
+def flight_months(
+    start_year: int = 2023,
+    end_year: int = 2025,
+    month: int | None = None,
+) -> list[tuple[int, int]]:
+    """List an inclusive year range, or one month within a single year."""
+    if not 1 <= start_year <= end_year <= 9999:
+        raise ValueError("years must satisfy 1 <= start_year <= end_year <= 9999")
+    if month is not None:
+        if not 1 <= month <= 12:
+            raise ValueError("month must be between 1 and 12")
+        if start_year != end_year:
+            raise ValueError("select a single year when specifying month")
+        return [(start_year, month)]
+    return [(year, month) for year in range(start_year, end_year + 1) for month in range(1, 13)]
 
 
 def download_flight_month(
     year: int,
     month: int,
     output_dir: Path = Path("data/flights"),
+    *,
+    expected_sha256: str | None = None,
 ) -> Path:
     """Download and extract one BTS month, returning the local CSV path."""
     if not 1 <= month <= 12:
@@ -28,7 +47,7 @@ def download_flight_month(
     destination = output_dir / filename
     csv_path = destination.with_suffix(".csv")
 
-    if not csv_path.exists():
+    if not csv_path.exists() or expected_sha256 is not None:
         if not destination.exists():
             # A partial download must not look like a complete ZIP.
             temporary = destination.with_suffix(".zip.part")
@@ -36,6 +55,13 @@ def download_flight_month(
             urlretrieve(url, temporary)
             temporary.replace(destination)
 
+        if expected_sha256 is not None:
+            with destination.open("rb") as source:
+                actual = hashlib.file_digest(source, "sha256").hexdigest()
+            if actual != expected_sha256:
+                raise ValueError(f"SHA256 mismatch for {destination.name}: {actual}")
+
+        # Verified mode re-extracts: an old CSV must not bypass ZIP verification.
         with zipfile.ZipFile(destination) as archive:
             # Read the actual member name; BTS CSV names can differ from ZIP names.
             csv_members = [
@@ -61,47 +87,36 @@ def load_flight_month(
     year: int,
     month: int,
     output_dir: Path = Path("data/flights"),
-) -> tuple[pd.DataFrame, pd.DataFrame]:
+) -> tuple[pl.DataFrame, pl.DataFrame]:
     """Return normalized (non-cancelled PIT departures, cancellations) frames.
 
     Preserve the nationwide source CSV so cancellations and inbound legs remain
     available. Cancellation status, rather than label presence, defines the split.
     """
     csv_path = download_flight_month(year, month, output_dir)
-    departures = []
-    cancellations = []
-    source_count = 0
+    # Disable inference: flight numbers, identifiers, and HHMM are not quantities.
+    flights = pl.scan_csv(csv_path, infer_schema=False)
+    required = {"Origin", "Cancelled", "DepDel15", "FlightDate", "CRSDepTime"}
+    missing = required - set(flights.collect_schema().names())
+    if missing:
+        raise ValueError(f"Missing required columns: {sorted(missing)}")
 
-    with csv_path.open(newline="", encoding="utf-8-sig") as file:
-        flights = csv.DictReader(file)
-        required = {"Origin", "Cancelled", "DepDel15", "FlightDate", "CRSDepTime"}
-        missing = required - set(flights.fieldnames or [])
-        if missing:
-            raise ValueError(f"Missing required columns: {sorted(missing)}")
-
-        for flight in flights:
-            source_count += 1
-            if flight["Origin"] != "PIT":
-                continue
-
-            cancelled = float(flight["Cancelled"])
-            if cancelled == 1:
-                cancellations.append(flight)
-            elif cancelled == 0:
-                label = flight["DepDel15"].strip()
-                if not label or float(label) not in (0, 1):
-                    raise ValueError(
-                        f"Invalid DepDel15 for non-cancelled PIT flight at CSV line {flights.line_num}"
-                    )
-                departures.append(flight)
-            else:
-                raise ValueError(f"Invalid Cancelled flag at CSV line {flights.line_num}")
-
+    # This separate scalar scan audits nationwide rows without collecting them.
+    source_count = flights.select(pl.len()).collect(engine="streaming").item()
+    pit = flights.filter(pl.col("Origin").str.strip_chars() == "PIT").collect(engine="streaming")
+    normalized = normalize_flight_data(pit)
+    # Do not publish a cached/wrongly named source under another month's filename.
+    outside_month = normalized.filter(
+        (pl.col("FlightDate").dt.year() != year)
+        | (pl.col("FlightDate").dt.month() != month)
+    )
+    if outside_month.height:
+        raise ValueError(f"PIT FlightDate values outside requested month {year}-{month:02d} in {csv_path}")
+    departures = normalized.filter(pl.col("Cancelled") == 0)
+    cancellations = normalized.filter(pl.col("Cancelled") == 1)
     print(f"Nationwide source rows: {source_count}")
     print(f"PIT source rows: {len(departures) + len(cancellations)}")
     print(f"Non-cancelled PIT departures: {len(departures)}")
     print(f"PIT cancellations retained separately: {len(cancellations)}")
-    # Keep headers even when a partition has no rows, so its schema is preserved.
-    departures_df = normalize_flight_data(pd.DataFrame(departures, columns=flights.fieldnames))
-    cancellations_df = normalize_flight_data(pd.DataFrame(cancellations, columns=flights.fieldnames))
-    return departures_df, cancellations_df
+    # Filtering typed frames preserves the schema even when a partition is empty.
+    return departures, cancellations
