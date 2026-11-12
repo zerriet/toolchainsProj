@@ -2,8 +2,8 @@
 
 Rolling-origin evaluation: baseline vs. logistic regression vs. gradient-boosted trees.
 
-  uv run python -m toolchainproj.study.evaluate                 # all 24 test months (2024-01 .. 2025-12)
-  uv run python -m toolchainproj.study.evaluate --folds 3       # quick run on the first 3 test months
+  uv run python -m study.evaluate                 # all 24 test months (2024-01 .. 2025-12)
+  uv run python -m study.evaluate --folds 3       # quick run on the first 3 test months
 
 Fold k trains on every month before test month k (expanding window, never shuffled).
 Writes results/study/{metrics_folds.csv, metrics_summary.csv, predictions.parquet,

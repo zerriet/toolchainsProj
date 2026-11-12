@@ -122,7 +122,7 @@ source code before treating them as the final modelling contract.
 
 ## Download and extract without altering the source
 
-`download_flight_month` in `src/toolchainproj/loadData.py` preserves the nationwide
+`download_flight_month` in `src/flightdelaypredictor/loadData.py` preserves the nationwide
 BTS ZIP and extracted CSV in `data/flights/`. Existing local files are reused.
 Temporary `.part` files prevent interrupted downloads or extraction from looking
 complete. The CSV member name is read from the archive because it can differ from
@@ -193,8 +193,8 @@ Both processing and query CLIs default to 2023–2025 and accept `--start-year`,
 years; invalid periods fail before download. For example:
 
 ```bash
-uv run python -m toolchainproj.main
-uv run python -m toolchainproj.main --start-year 2025 --end-year 2025 --month 1
+uv run python -m flightdelaypredictor.main
+uv run python -m flightdelaypredictor.main --start-year 2025 --end-year 2025 --month 1
 ```
 
 The batch code has offline integration coverage for all 36 months, but the full
@@ -203,7 +203,7 @@ the real-data acceptance baseline.
 
 ## Normalize values and types before modelling
 
-`normalize_flight_data` in `src/toolchainproj/processData.py` converts each raw
+`normalize_flight_data` in `src/flightdelaypredictor/processData.py` converts each raw
 PIT records into a typed Polars DataFrame without modifying its input.
 `load_flight_month` uses `pl.scan_csv(..., infer_schema=False)` to read all fields
 as strings, filters PIT origins (after trimming whitespace), and collects those
@@ -272,7 +272,7 @@ numerical scaling.
 
 ## Preserve same-day cancellation information with an explicit limitation
 
-`add_retrospective_cancellation_feature` in `src/toolchainproj/processData.py`
+`add_retrospective_cancellation_feature` in `src/flightdelaypredictor/processData.py`
 adds `retrospective_same_day_prior_cancellations`, as nullable `Int64`, to a copy
 of the non-cancelled DataFrame. Both input frames are preserved. It consumes the
 normalized UTC schedule and cutoff columns rather than reparsing raw timestamps.
@@ -307,7 +307,7 @@ availability with a claim that no cancellations were known.
 
 ## Store normalized partitions as Parquet
 
-`save_normalized_flight_month` in `src/toolchainproj/processData.py` writes the
+`save_normalized_flight_month` in `src/flightdelaypredictor/processData.py` writes the
 two normalized DataFrames to `data/flights/processed/`. For January 2025 the
 files are:
 
@@ -349,7 +349,7 @@ cancellations_df = pl.read_parquet("data/flights/processed/pit_cancellations_202
 
 ## Query Parquet directly with DuckDB
 
-`connect_flight_data` in `src/toolchainproj/queryData.py` opens an in-memory
+`connect_flight_data` in `src/flightdelaypredictor/queryData.py` opens an in-memory
 DuckDB connection and creates two SQL views, `departures` and `cancellations`,
 over existing monthly Parquet files. It accepts a single `Path` for each
 partition or explicit lists of monthly paths. The two lists must be nonempty,
@@ -397,16 +397,16 @@ are descriptive calculations, not feature scaling or model evaluation.
 Run only the queries against the existing January files from the project root:
 
 ```bash
-uv run python -m toolchainproj.queryData --start-year 2025 --end-year 2025 --month 1
+uv run python -m flightdelaypredictor.queryData --start-year 2025 --end-year 2025 --month 1
 ```
 
 The command prints up to ten rows of each result. The full pipeline command,
-`uv run python -m toolchainproj.main`, also runs these queries after saving the
+`uv run python -m flightdelaypredictor.main`, also runs these queries after saving the
 normalized Parquet files. To write a different query, use the same connection:
 
 ```python
 from pathlib import Path
-from toolchainproj.queryData import connect_flight_data
+from flightdelaypredictor.queryData import connect_flight_data
 
 folder = Path("data/flights/processed")
 with connect_flight_data(
@@ -555,7 +555,7 @@ three-year acquisition and study-wide schema validation remain outstanding.
 
 **Source and scope.** Useful code was selectively adapted from
 `origin/feature/full-pipeline-models` at `c5a8872`, into
-`src/toolchainproj/study/`. No wholesale branch merge was made. Existing monthly
+`src/study/`. No wholesale branch merge was made. Existing monthly
 APIs, outputs and the original 31 tests remain intact. Added dependencies are
 `airportsdata`, `pandera`, `scikit-learn`, `matplotlib`, and `mlflow`, recorded in
 `pyproject.toml`/`uv.lock`. The extension uses relative package imports and module

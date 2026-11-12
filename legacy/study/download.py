@@ -10,7 +10,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from ..loadData import download_flight_month, flight_months
+from flightdelaypredictor.loadData import download_flight_month, flight_months
 from .provenance import ROOT, sha256, write_manifest
 
 WEATHER = ROOT / "data" / "weather"
@@ -72,7 +72,7 @@ def fetch_weather(year: int, directory=WEATHER, tries=4) -> Path:
     url = weather_url(year)
     for attempt in range(tries):
         try:
-            request = urllib.request.Request(url, headers={"User-Agent": "toolchainproj-course-study"})
+            request = urllib.request.Request(url, headers={"User-Agent": "flightdelaypredictor-course-study"})
             with urllib.request.urlopen(request, timeout=300) as response, temp.open("wb") as target:
                 while chunk := response.read(1 << 20):
                     target.write(chunk)

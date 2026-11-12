@@ -10,8 +10,8 @@ from unittest.mock import patch
 import polars as pl
 from polars.testing import assert_frame_equal
 
-from toolchainproj.loadData import load_flight_month
-from toolchainproj.processData import (
+from flightdelaypredictor.loadData import load_flight_month
+from flightdelaypredictor.processData import (
     add_retrospective_cancellation_feature,
     normalize_flight_data,
     save_normalized_flight_month,
@@ -40,7 +40,7 @@ class FlightLoadingTests(unittest.TestCase):
                 writer = csv.DictWriter(file, fieldnames=rows[0].keys())
                 writer.writeheader()
                 writer.writerows(rows)
-            with patch("toolchainproj.loadData.download_flight_month", return_value=path):
+            with patch("flightdelaypredictor.loadData.download_flight_month", return_value=path):
                 with redirect_stdout(io.StringIO()):
                     result = load_flight_month(2025, 1)
             with path.open(newline="") as file:

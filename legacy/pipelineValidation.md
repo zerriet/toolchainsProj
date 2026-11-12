@@ -157,11 +157,11 @@ alongside a handoff, or regenerate them. No commit/push was performed.
 Run from the repository root:
 
 ```bash
-uv run python -m toolchainproj.study.download
-uv run python -m toolchainproj.main
-uv run python -m toolchainproj.study.pipeline
-uv run python -m toolchainproj.study.hand_check
-uv run python -m toolchainproj.study.evaluate --folds 1 --n-boot 50 --output-dir results/study/first_fold
+uv run python -m study.download
+uv run python -m flightdelaypredictor.main
+uv run python -m study.pipeline
+uv run python -m study.hand_check
+uv run python -m study.evaluate --folds 1 --n-boot 50 --output-dir results/study/first_fold
 uv run python scripts/check_modelling_readiness.py
 uv run python -m unittest discover -s tests -v
 ```

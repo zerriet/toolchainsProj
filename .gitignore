@@ -1,6 +1,7 @@
 .idea
 .cursor
 .vscode
+**/.DS_Store
 
 # Python-generated files
 __pycache__/

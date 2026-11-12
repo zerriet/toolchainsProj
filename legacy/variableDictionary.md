@@ -54,7 +54,7 @@ aggregate under E; it must not enter that target's feature vector directly.
 
 ### Exact implemented feature tiers
 
-The lists in [`study/evaluate.py`](src/toolchainproj/study/evaluate.py) are the
+The lists in [`study/evaluate.py`](src/study/evaluate.py) are the
 executable allowlist. Tiers are cumulative:
 
 | Tier | Added columns | Default? |
@@ -75,12 +75,12 @@ and Brier score assess these outputs rather than assuming they are calibrated.
 
 | Implementation | Responsibility |
 |---|---|
-| [`loadData.py`](src/toolchainproj/loadData.py): `load_flight_month` | Read/cache one source month; select PIT origins; split target and cancellations |
-| [`processData.py`](src/toolchainproj/processData.py): `normalize_flight_data` | Monthly schema, null/type rules, padded clocks and PIT UTC schedule/cutoff |
-| [`study/pipeline.py`](src/toolchainproj/study/pipeline.py): `extract_legs`, `add_utc_times` | Study source selection/casts, airport zones and UTC event derivation |
-| [`study/pipeline.py`](src/toolchainproj/study/pipeline.py): `normalize_weather`, `build` | Weather source rules, context/inbound features and cutoff joins |
-| [`study/checks.py`](src/toolchainproj/study/checks.py): `check_legs`, `check_departures` | Study schema, key, label and timestamp gates |
-| [`study/evaluate.py`](src/toolchainproj/study/evaluate.py): `feature_sets`, `load`, `run_fold`, `make_lr`, `make_hgb` | Feature selection, model-side conversion and training-fold preprocessing |
+| [`loadData.py`](src/flightdelaypredictor/loadData.py): `load_flight_month` | Read/cache one source month; select PIT origins; split target and cancellations |
+| [`processData.py`](src/flightdelaypredictor/processData.py): `normalize_flight_data` | Monthly schema, null/type rules, padded clocks and PIT UTC schedule/cutoff |
+| [`study/pipeline.py`](src/study/pipeline.py): `extract_legs`, `add_utc_times` | Study source selection/casts, airport zones and UTC event derivation |
+| [`study/pipeline.py`](src/study/pipeline.py): `normalize_weather`, `build` | Weather source rules, context/inbound features and cutoff joins |
+| [`study/checks.py`](src/study/checks.py): `check_legs`, `check_departures` | Study schema, key, label and timestamp gates |
+| [`study/evaluate.py`](src/study/evaluate.py): `feature_sets`, `load`, `run_fold`, `make_lr`, `make_hgb` | Feature selection, model-side conversion and training-fold preprocessing |
 
 ## Missing values: source cleaning versus fitted preprocessing
 
@@ -358,7 +358,7 @@ is repaired to make metrics computable.
 ## Handoff examples and boundaries
 
 ```python
-from toolchainproj.study.evaluate import feature_sets, load
+from study.evaluate import feature_sets, load
 
 # Requires the separately built and validated study artifact.
 df = load()

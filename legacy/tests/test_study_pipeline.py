@@ -13,10 +13,10 @@ from unittest.mock import patch
 
 import polars as pl
 
-from toolchainproj.loadData import download_flight_month
-from toolchainproj.study import checks, hand_check, pipeline
-from toolchainproj.study.download import bts_hashes, verify_weather, weather_url
-from toolchainproj.study.provenance import write_manifest
+from flightdelaypredictor.loadData import download_flight_month
+from study import checks, hand_check, pipeline
+from study.download import bts_hashes, verify_weather, weather_url
+from study.provenance import write_manifest
 
 
 def flight(**changes):
@@ -183,7 +183,7 @@ class StudyRegressionTests(unittest.TestCase):
                 verify_weather(2025, directory)
 
     def test_weather_acquisition_validates_before_publishing_and_reuses_cache(self):
-        from toolchainproj.study.download import fetch_weather
+        from study.download import fetch_weather
         with tempfile.TemporaryDirectory() as temp:
             directory = Path(temp)
             payload = pl.DataFrame([weather()]).write_csv().encode()
@@ -198,7 +198,7 @@ class StudyRegressionTests(unittest.TestCase):
             self.assertFalse((directory / "kpit_2024_layers4_v1.csv").exists())
 
     def test_study_cli_reuses_existing_cache_and_publishes_separate_outputs(self):
-        from toolchainproj.study import download
+        from study import download
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             rawdir, interim, clean, output = [root / name for name in ["flights", "interim", "clean", "results"]]
@@ -224,7 +224,7 @@ class StudyRegressionTests(unittest.TestCase):
                     pipeline, "load_weather", return_value=(pipeline.normalize_weather(pl.read_csv(raw_weather)), [raw_weather])), patch.object(
                     pipeline, "extract_legs", wraps=lambda months: original_extract(months, rawdir)), patch.object(
                     pipeline, "INTERIM", interim), patch.object(pipeline, "CLEAN", clean), patch.object(
-                    pipeline, "RESULTS", output), patch("toolchainproj.loadData.urlretrieve", side_effect=AssertionError("No network expected")), contextlib.redirect_stdout(io.StringIO()):
+                    pipeline, "RESULTS", output), patch("flightdelaypredictor.loadData.urlretrieve", side_effect=AssertionError("No network expected")), contextlib.redirect_stdout(io.StringIO()):
                 pipeline.main(["--start-year", "2025", "--end-year", "2025", "--month", "1"])
                 pipeline.main(["--start-year", "2025", "--end-year", "2025", "--month", "1"])
             self.assertEqual(monthly.read_bytes(), b"existing monthly output")

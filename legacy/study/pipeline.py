@@ -2,7 +2,7 @@
 
 Raw BTS + ASOS  ->  data/study/clean/pit_departures.parquet (one row per operated PIT departure).
 
-  uv run python -m toolchainproj.study.pipeline
+  uv run python -m study.pipeline
 
 Every step logs its row count to results/study/counts.csv so the numbers in the talk
 can be regenerated. Event timestamps are restricted to C = scheduled departure (UTC) - 2 h.
@@ -18,7 +18,7 @@ import duckdb
 import polars as pl
 
 from .checks import check_departures, check_legs
-from ..loadData import flight_months
+from flightdelaypredictor.loadData import flight_months
 from .download import verified_flight_month, verify_weather
 from .provenance import ROOT, STUDY, RESULTS, write_manifest, write_parquet
 import argparse

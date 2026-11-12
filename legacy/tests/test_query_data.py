@@ -7,8 +7,8 @@ from pathlib import Path
 import pandas as pd
 import polars as pl
 
-from toolchainproj.processData import normalize_flight_data, save_normalized_flight_month
-from toolchainproj.queryData import connect_flight_data, run_example_queries
+from flightdelaypredictor.processData import normalize_flight_data, save_normalized_flight_month
+from flightdelaypredictor.queryData import connect_flight_data, run_example_queries
 
 
 def flight(date, label, cancelled="0"):

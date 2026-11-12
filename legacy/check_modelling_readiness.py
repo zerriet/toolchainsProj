@@ -3,10 +3,10 @@ import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 import polars as pl
-from toolchainproj.study import pipeline
-from toolchainproj.study.checks import check_departures, check_legs
-from toolchainproj.study.provenance import sha256, write_manifest
-from toolchainproj.study.download import bts_hashes, verify_weather
+from study import pipeline
+from study.checks import check_departures, check_legs
+from study.provenance import sha256, write_manifest
+from study.download import bts_hashes, verify_weather
 from toolchainproj.loadData import flight_months
 
 ROOT=Path.cwd()
@@ -87,7 +87,7 @@ with duckdb.connect() as con:
  assert mismatches==0, mismatches
 # Load allowlists through AST; avoid starting MLflow for a data-only audit.
 import ast
-module=ast.parse((ROOT/'src/toolchainproj/study/evaluate.py').read_text())
+module=ast.parse((ROOT/'src/study/evaluate.py').read_text())
 tiers=ast.literal_eval(next(n.value for n in module.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='TIERS' for t in n.targets)))
 features=tiers['t1_schedule']+tiers['t2_pit_today']+tiers['t4_weather']
 assert len(features)==26 and not any(c.startswith('leak_') or c.startswith('in_') for c in features)

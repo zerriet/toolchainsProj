@@ -7,8 +7,8 @@ import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 
-_SOURCE_ROOT = Path(__file__).resolve().parents[3]
-ROOT = _SOURCE_ROOT if (_SOURCE_ROOT / "src" / "toolchainproj").is_dir() else Path.cwd()
+_SOURCE_ROOT = Path(__file__).resolve().parents[2]
+ROOT = _SOURCE_ROOT if (_SOURCE_ROOT / "src" / "flightdelaypredictor").is_dir() else Path.cwd()
 STUDY = ROOT / "data" / "study"
 RESULTS = ROOT / "results" / "study"
 

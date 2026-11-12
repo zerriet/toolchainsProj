@@ -10,10 +10,10 @@ from unittest.mock import patch
 
 import polars as pl
 
-from toolchainproj.loadData import flight_months
-from toolchainproj.main import process_flight_period
-from toolchainproj.processData import normalize_flight_data
-from toolchainproj.queryData import connect_flight_data, connect_flight_period, run_example_queries
+from flightdelaypredictor.loadData import flight_months
+from flightdelaypredictor.main import process_flight_period
+from flightdelaypredictor.processData import normalize_flight_data
+from flightdelaypredictor.queryData import connect_flight_data, connect_flight_period, run_example_queries
 
 
 def flight(year, month, cancelled="0"):
@@ -43,7 +43,7 @@ class FlightPeriodTests(unittest.TestCase):
 
     def test_invalid_period_fails_before_download(self):
         for args in ((2025, 2023), (0, 2025), (2023, 10000), (2023, 2025, 1), (2025, 2025, 13)):
-            with self.subTest(args=args), patch("toolchainproj.main.load_flight_month") as loader:
+            with self.subTest(args=args), patch("flightdelaypredictor.main.load_flight_month") as loader:
                 with self.assertRaises(ValueError):
                     process_flight_period(*args)
                 loader.assert_not_called()
@@ -67,7 +67,7 @@ class FlightPeriodTests(unittest.TestCase):
             raw_dir = Path(directory) / "raw"
             # File paths containing quotes must remain safe for DuckDB.
             processed_dir = Path(directory) / "team's processed data"
-            with patch("toolchainproj.loadData.urlretrieve", side_effect=fake_download) as download:
+            with patch("flightdelaypredictor.loadData.urlretrieve", side_effect=fake_download) as download:
                 with redirect_stdout(io.StringIO()):
                     outputs = process_flight_period(raw_dir=raw_dir, processed_dir=processed_dir)
                 self.assertEqual(download.call_count, 36)
@@ -103,7 +103,7 @@ class FlightPeriodTests(unittest.TestCase):
     def test_failure_names_month_and_stops_before_later_months(self):
         frame = normalize_flight_data(pl.DataFrame([flight(2023, 1)]))
         with tempfile.TemporaryDirectory() as directory:
-            with patch("toolchainproj.main.load_flight_month", side_effect=[(frame, frame.head(0)), OSError("source unavailable")]) as loader:
+            with patch("flightdelaypredictor.main.load_flight_month", side_effect=[(frame, frame.head(0)), OSError("source unavailable")]) as loader:
                 with redirect_stdout(io.StringIO()), self.assertRaisesRegex(RuntimeError, "2023-02"):
                     process_flight_period(processed_dir=Path(directory))
                 self.assertEqual(loader.call_count, 2)

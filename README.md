@@ -1,4 +1,6 @@
-# Is Your Flight Already Late?
+# FlightDelayPredictor
+
+## Is Your Flight Already Late?
 
 Team 17's final project for **06-763 Systems and Toolchains for AI Engineers**.
 We ask: **two hours before a scheduled departure from Pittsburgh International
@@ -57,7 +59,7 @@ the repository root.
 
 ```bash
 uv sync --locked
-uv run python -m toolchainproj.main
+uv run python -m flightdelaypredictor.main
 ```
 
 The entry point defaults to **all 36 months, 2023–2025 inclusive**. It processes
@@ -71,7 +73,7 @@ Rerunning reprocesses earlier months from their cached raw files.
 For a smaller check using the existing January file:
 
 ```bash
-uv run python -m toolchainproj.main --start-year 2025 --end-year 2025 --month 1
+uv run python -m flightdelaypredictor.main --start-year 2025 --end-year 2025 --month 1
 ```
 
 Omit `--month` to process every month of the selected inclusive year range.
@@ -93,7 +95,7 @@ rows for the audit. CSV filtering still requires reading the source file.
 The loader now returns Polars DataFrames. For an interactive inspection:
 
 ```python
-from toolchainproj.loadData import load_flight_month
+from flightdelaypredictor.loadData import load_flight_month
 
 departures, cancellations = load_flight_month(2025, 1)
 print(departures.schema)
@@ -118,9 +120,9 @@ data/flights/
 Query the existing Parquet files without rerunning acquisition or normalization:
 
 ```bash
-uv run python -m toolchainproj.queryData
+uv run python -m flightdelaypredictor.queryData
 # Query just the existing January files:
-uv run python -m toolchainproj.queryData --start-year 2025 --end-year 2025 --month 1
+uv run python -m flightdelaypredictor.queryData --start-year 2025 --end-year 2025 --month 1
 ```
 
 This opens an in-memory DuckDB connection with `departures` and `cancellations`
@@ -142,7 +144,7 @@ uv run python -m unittest discover -s tests -v
 For one readable summary of the saved full-period handoff, run:
 
 ```bash
-uv run python -m toolchainproj.dataInsights
+uv run python -m flightdelaypredictor.dataInsights
 ```
 
 This prints flight/label/cancellation counts, yearly delay rates, weather-report
@@ -153,7 +155,7 @@ rate is calculated from counts of operated targets, not all source rows.
 The single Python entry point is:
 
 ```python
-from toolchainproj.dataInsights import print_modelling_summary
+from flightdelaypredictor.dataInsights import print_modelling_summary
 
 print_modelling_summary()
 ```
@@ -169,20 +171,20 @@ If reports are missing or you have changed/rebuilt the datasets, refresh the
 full audit with `uv run python scripts/check_modelling_readiness.py` first. That
 audit requires the completed pipeline, independent-check and first-fold
 artifacts. Detailed daily DuckDB queries remain available through
-`toolchainproj.queryData`; the summary is the normal modelling-team entry point.
+`flightdelaypredictor.queryData`; the summary is the normal modelling-team entry point.
 
 ## Run the optional study extension
 
 The useful changes from [`feature/full-pipeline-models` at `c5a8872`](https://github.com/zerriet/toolchainsProj/tree/c5a8872)
-were selectively adapted into [`src/toolchainproj/study/`](src/toolchainproj/study/).
+were selectively adapted into [`src/study/`](src/study/).
 Our current modules, monthly output files, and original tests are retained. The
 branch was not merged wholesale, and its reported model scores are not adopted.
 
 Start with a small weather acquisition and feature-table inspection:
 
 ```bash
-uv run python -m toolchainproj.study.download --start-year 2025 --end-year 2025 --month 1 --weather-only
-uv run python -m toolchainproj.study.pipeline --start-year 2025 --end-year 2025 --month 1
+uv run python -m study.download --start-year 2025 --end-year 2025 --month 1 --weather-only
+uv run python -m study.pipeline --start-year 2025 --end-year 2025 --month 1
 ```
 
 Weather is downloaded annually, even for this one-month flight selection. The
@@ -202,12 +204,12 @@ Once ready to acquire and validate the full study, these commands default to
 2023–2025. They download large flight archives if missing:
 
 ```bash
-uv run python -m toolchainproj.study.download
-uv run python -m toolchainproj.study.pipeline
-uv run python -m toolchainproj.study.hand_check
-uv run python -m toolchainproj.study.evaluate --folds 1
+uv run python -m study.download
+uv run python -m study.pipeline
+uv run python -m study.hand_check
+uv run python -m study.evaluate --folds 1
 # After inspecting the first fold:
-uv run python -m toolchainproj.study.evaluate
+uv run python -m study.evaluate
 ```
 
 The full audit requires all 20 specified cases; a January-only table cannot
@@ -222,7 +224,7 @@ BTS records final aircraft assignments, with no assignment history proving that
 tail was known at T−2h. Deliberately leaky columns also require an explicit flag:
 
 ```bash
-uv run python -m toolchainproj.study.evaluate --include-retrospective-inbound --include-leaky --output-dir results/study/assumptions
+uv run python -m study.evaluate --include-retrospective-inbound --include-leaky --output-dir results/study/assumptions
 ```
 
 Weather matching assumes a **10-minute availability lag**, requires availability
@@ -411,12 +413,12 @@ submission status have not been verified here.
 
 | Location | Purpose |
 |---|---|
-| [loadData.py](src/toolchainproj/loadData.py) | Download/extract monthly flights, partition PIT records, and return normalized frames |
-| [processData.py](src/toolchainproj/processData.py) | Normalize fields, save Parquet, inspect exclusions, and calculate the retrospective proxy |
-| [dataInsights.py](src/toolchainproj/dataInsights.py) | Print the saved modelling-team insights through `print_modelling_summary()` or its module CLI |
-| [queryData.py](src/toolchainproj/queryData.py) | Open Parquet-backed DuckDB views and run example SQL queries |
-| [main.py](src/toolchainproj/main.py) | Run a selected month or inclusive year range, defaulting to 2023–2025 |
-| [study/](src/toolchainproj/study/) | Optional verified ingestion, feature construction, Pandera gates, independent audit, and evaluation |
+| [loadData.py](src/flightdelaypredictor/loadData.py) | Download/extract monthly flights, partition PIT records, and return normalized frames |
+| [processData.py](src/flightdelaypredictor/processData.py) | Normalize fields, save Parquet, inspect exclusions, and calculate the retrospective proxy |
+| [dataInsights.py](src/flightdelaypredictor/dataInsights.py) | Print the saved modelling-team insights through `print_modelling_summary()` or its module CLI |
+| [queryData.py](src/flightdelaypredictor/queryData.py) | Open Parquet-backed DuckDB views and run example SQL queries |
+| [main.py](src/flightdelaypredictor/main.py) | Run a selected month or inclusive year range, defaulting to 2023–2025 |
+| [study/](src/study/) | Optional verified ingestion, feature construction, Pandera gates, independent audit, and evaluation |
 | [tests/](tests/) | Original pipeline/storage/SQL checks plus study regressions and estimator/MLflow smoke tests |
 | [study review](resources/study%20review.md) | Local course-to-code study exercises; `resources/` remains Git-ignored |
 | [check_modelling_readiness.py](scripts/check_modelling_readiness.py) | Reconcile the complete monthly/study handoff, hashes, weather selection, audit and first-fold artifacts |

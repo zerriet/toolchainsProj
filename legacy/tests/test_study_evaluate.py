@@ -8,10 +8,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-os.environ.setdefault("MPLCONFIGDIR", "/private/tmp/toolchainproj-test-mpl")
+os.environ.setdefault("MPLCONFIGDIR", "/private/tmp/flightdelaypredictor-test-mpl")
 import pandas as pd
 import polars as pl
-from toolchainproj.study import evaluate, pipeline
+from study import evaluate, pipeline
 
 # Shared tiny source records, not production data.
 from test_study_pipeline import flight, legs, weather
@@ -73,7 +73,7 @@ class StudyEvaluationTests(unittest.TestCase):
         self.assertLess(result["d_brier_hi"], 0)
 
     def test_evaluation_refuses_stale_pipeline_manifest_and_missing_test_month(self):
-        from toolchainproj.study.provenance import write_manifest
+        from study.provenance import write_manifest
         with tempfile.TemporaryDirectory() as temp:
             directory = Path(temp)
             source = directory / "flights.parquet"
