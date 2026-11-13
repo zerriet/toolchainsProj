@@ -60,4 +60,51 @@ Each run rebuilds the discovered partitions from raw inputs.
 Open `notebooks/explore_processed.ipynb` to analyze the monthly outputs together.
 
 
-## 3. 
+## 3. Split data for departure-delay models
+
+```bash
+uv run python scripts/03_split_data.py
+```
+
+The script writes `data/split/train.parquet`, `data/split/val.parquet`, and
+`data/split/test.parquet`. It sorts flights by scheduled UTC departure and
+allocates approximately 80%, 10%, and 10% of labeled rows in that order. Tied
+departure times stay together, so the proportions can vary slightly. Use
+`--ratios TRAIN VAL TEST` to change the fractions. Rows with a missing
+scheduled UTC departure or departure-delay label are excluded.
+
+```python
+from src.dataset import FlightDelayDataset
+
+X, y, metadata = FlightDelayDataset("val").collect()
+# Project model inputs lazily when you only need selected columns.
+routes = FlightDelayDataset("train").X.select("Origin", "Dest")
+```
+
+`X` includes the recorded schedule, departure weather matched at or before
+the two-hour cutoff, and derived aircraft, traffic, and runway features.
+`y` is signed departure delay in minutes, so early departures have negative
+labels. `metadata` retains the aircraft registration and actual flight
+outcomes. Each Parquet holds all three groups in the same row order.
+The [column reference](docs/dataset-columns.md) describes the historical
+sources used to build the features.
+
+Use the loader to stream feature and label batches from a split. Set the seed
+and epoch to reproduce a shuffled order. Shuffling mixes Parquet row groups
+and rows within a bounded window of batches. Increase `shuffle_batches` to
+mix more rows per window. The default unshuffled order is chronological.
+
+```python
+from src.dataset import FlightDelayDataLoader, FlightDelayDataset
+
+loader = FlightDelayDataLoader(
+    FlightDelayDataset("train"),
+    batch_size=4096,
+    shuffle=True,
+    seed=42,
+    drop_last=True,
+    columns=["Distance", "tmpf", "sknt"],
+)
+loader.set_epoch(0)
+X_batch, y_batch = next(iter(loader))
+```

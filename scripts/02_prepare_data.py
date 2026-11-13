@@ -9,9 +9,9 @@ from tqdm import tqdm
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.data_processing.features import build_features
-from src.data_processing.preprocess import preprocess_asos, preprocess_bts, preprocess_runways
-from src.data_processing.validated_raw import available_months, load_asos, load_bts, load_runways
+from src.data_preparation.features import build_features
+from src.data_preparation.preprocess import preprocess_asos, preprocess_bts, preprocess_runways
+from src.data_preparation.validated_raw import available_months, load_asos, load_bts, load_runways
 
 
 def main(argv: list[str] | None = None) -> int:
