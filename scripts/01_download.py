@@ -1,4 +1,4 @@
-"""Download monthly BTS and yearly ASOS data as Parquet."""
+"""Download BTS flights, ASOS weather, and OurAirports runways."""
 
 import argparse
 import re
@@ -10,7 +10,7 @@ from pathlib import Path
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.downloader import ASOSDownloader, BTSDownloader, Downloader
+from src.downloader import ASOSDownloader, BTSDownloader, Downloader, RunwaysDownloader
 from src.utils.station_codes import US_STATION_CODES
 
 def parse_month(value: str) -> date:
@@ -24,7 +24,7 @@ def parse_month(value: str) -> date:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", choices=("all", "bts", "weather"), default="all")
+    parser.add_argument("--source", choices=("all", "bts", "weather", "runways"), default="all")
     parser.add_argument(
         "--start", type=parse_month, default="2023-01", metavar="YYYY-MM",
         help="first month, inclusive (default: %(default)s)",
@@ -60,6 +60,8 @@ def main(argv=None) -> int:
         sources.append(BTSDownloader(workers=args.workers))
     if args.source in ("all", "weather"):
         sources.append(ASOSDownloader(stations, workers=args.workers))
+    if args.source in ("all", "runways"):
+        sources.append(RunwaysDownloader())
 
     succeeded = True
     try:

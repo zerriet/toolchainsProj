@@ -27,9 +27,7 @@ ASOS_MIN_REQUEST_INTERVAL = 3.0
 ASOS_REPORT_TYPES = ("3", "4")  # Routine and special reports
 ASOS_REPORT_TYPES_KEY = b"asos.report_types"
 ASOS_COVERED_MONTHS = b"asos.covered_months"
-ASOS_TEXT_FIELDS = {"station", "wxcodes", "p01i", "ice_accretion_1hr", "ice_accretion_3hr"} | {
-    f"skyc{layer}" for layer in range(1, 5)
-}
+ASOS_TEXT_FIELDS = {"station", "wxcodes", "p01i", "skyc1", "skyc2"}
 
 
 def weather_url(station: str, start: date, end: date) -> str:
@@ -169,7 +167,7 @@ class ASOSDownloader(Downloader):
             for year, reports in fresh.items():
                 path = paths[year]
                 if existing[year]:
-                    reports = pa.concat_tables([pq.read_table(path), reports])
+                    reports = pa.concat_tables([pq.read_table(path, columns=reports.column_names), reports])
                 save_weather(path, reports, existing[year] | requested[year])
             progress.update()
         source.unlink()

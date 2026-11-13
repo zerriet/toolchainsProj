@@ -2,7 +2,7 @@
 
 Covers airports appearing as Origin or Dest in the 2023–2026 BTS flight data.
 Station IDs come from IEM. Airport code aliases and city names come from
-airportsdata and IEM station metadata. DJT is the IEM successor to PBI.
+airportsdata and IEM station metadata.
 
 IEM catalog: https://mesonet.agron.iastate.edu/sites/networks.php?format=csv&nohtml=&special=allasos
 IEM DJT history: https://www.mesonet.agron.iastate.edu/sites/site.php?network=FL_ASOS&station=DJT
@@ -97,7 +97,6 @@ US_STATION_CODES: dict[str, tuple[str, str]] = {
     "DFW": ("DFW", "Dallas-Fort Worth"),
     "DHN": ("DHN", "Dothan"),
     "DIK": ("DIK", "Dickinson"),
-    "DJT": ("PBI", "West Palm Beach"),
     "DLH": ("DLH", "Duluth"),
     "DRO": ("DRO", "Durango"),
     "DRT": ("DRT", "Del Rio"),

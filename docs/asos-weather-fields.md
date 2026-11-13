@@ -20,8 +20,6 @@ files preserve all returned reports, their UTC timestamps, and gaps in coverage.
 | `vsby` | Reported visibility in statute miles. |
 | `wxcodes` | Space-separated METAR codes for weather at the time of observation. For example, `-RA BR` means light rain and mist. |
 | `p01i` | Precipitation in inches since the station's previous hourly precipitation reset. The reset timing varies by station, so consecutive reports can cover overlapping periods. |
-| `ice_accretion_1hr` | Reported ice buildup over one hour, in inches. |
-| `ice_accretion_3hr` | Reported ice buildup over three hours, in inches. |
 
 ## Cloud layers
 
@@ -33,8 +31,6 @@ Heights are in feet above ground level. Common coverage codes are `FEW` (few),
 | --- | --- |
 | `skyc1`, `skyl1` | Coverage code and base height for the first reported layer. |
 | `skyc2`, `skyl2` | Coverage code and base height for the second reported layer. |
-| `skyc3`, `skyl3` | Coverage code and base height for the third reported layer. |
-| `skyc4`, `skyl4` | Coverage code and base height for the fourth reported layer. |
 
 For example, if a report has few clouds at 900 feet, a broken layer at
 2,200 feet, and an overcast layer at 3,800 feet, the ceiling is 2,200 feet.
@@ -46,7 +42,7 @@ The broken layer is the lowest layer that qualifies as a ceiling.
   in Parquet. A null can represent a missing
 report value, a measurement the sensor did not report, or a value removed by
 quality control.
-- `T` in `p01i` or an ice accretion field means a trace amount below the
+- `T` in `p01i` means a trace amount below the
   measurable reporting threshold. These fields are stored as strings to
   preserve the distinction between trace, missing values, and numeric zero.
 - Consecutive `p01i` values can include the same precipitation. Summing every  
