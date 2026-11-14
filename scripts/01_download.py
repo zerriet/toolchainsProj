@@ -11,6 +11,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.downloader import ASOSDownloader, BTSDownloader, Downloader, RunwaysDownloader
+from src.utils.constants import TARGET_AIRPORTS
 from src.utils.station_codes import US_STATION_CODES
 
 def parse_month(value: str) -> date:
@@ -35,7 +36,8 @@ def main(argv=None) -> int:
     )
     parser.add_argument(
         "--location",
-        help="single IEM station code, e.g. PIT or KPIT (default: all stations in US_STATION_CODES)",
+        help="IEM station code, e.g. PIT or KPIT, or 'all' for every station in US_STATION_CODES "
+             f"(default: the target airports, {', '.join(TARGET_AIRPORTS)})",
     )
     parser.add_argument("--workers", type=int, default=6, help="BTS download threads (default: 6)")
     args = parser.parse_args(argv)
@@ -46,8 +48,10 @@ def main(argv=None) -> int:
         parser.error("--end year must be 2030 or earlier")
     if args.workers < 1:
         parser.error("--workers must be positive")
-    stations = None
-    if args.location is not None:
+    stations = TARGET_AIRPORTS
+    if args.location is not None and args.location.strip().lower() == "all":
+        stations = None
+    elif args.location is not None:
         station = args.location.strip().upper()
         if not re.fullmatch(r"[A-Z0-9]{3,4}", station):
             parser.error("--location must be a three- or four-character station code")

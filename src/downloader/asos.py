@@ -27,7 +27,8 @@ ASOS_MIN_REQUEST_INTERVAL = 3.0
 ASOS_REPORT_TYPES = ("3", "4")  # Routine and special reports
 ASOS_REPORT_TYPES_KEY = b"asos.report_types"
 ASOS_COVERED_MONTHS = b"asos.covered_months"
-ASOS_TEXT_FIELDS = {"station", "wxcodes", "p01i", "skyc1", "skyc2"}
+ASOS_FIELDS_KEY = b"asos.fields"
+ASOS_TEXT_FIELDS = {"station", "wxcodes", "p01i", "skyc1", "skyc2", "skyc3", "skyc4"}
 
 
 def weather_url(station: str, start: date, end: date) -> str:
@@ -50,6 +51,10 @@ def covered_months(path: Path) -> set[int]:
     report_types = ",".join(ASOS_REPORT_TYPES).encode()
     if metadata.get(ASOS_REPORT_TYPES_KEY) != report_types or ASOS_COVERED_MONTHS not in metadata:
         raise ValueError(f"Unsupported ASOS file at {path}. Move it aside before downloading.")
+    if metadata.get(ASOS_FIELDS_KEY) != ",".join(ASOS_FIELDS).encode():
+        # Saved before the field list changed: refetch the whole year rather
+        # than mixing reports with different columns.
+        return set()
     return {int(month) for month in metadata[ASOS_COVERED_MONTHS].split(b",")}
 
 
@@ -108,6 +113,7 @@ def save_weather(path: Path, reports: pa.Table, months: set[int]) -> None:
     metadata = {
         ASOS_COVERED_MONTHS: ",".join(map(str, sorted(months))).encode(),
         ASOS_REPORT_TYPES_KEY: ",".join(ASOS_REPORT_TYPES).encode(),
+        ASOS_FIELDS_KEY: ",".join(ASOS_FIELDS).encode(),
     }
     path.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=path.parent) as directory:
