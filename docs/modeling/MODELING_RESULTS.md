@@ -147,6 +147,46 @@ the 60+ min estimate.
 
 ![Binary vs three-class](figures/binary_vs_multiclass.png)
 
+### 3.3 Linear vs nonlinear: adding a small neural network
+
+After the main models were frozen, `scripts/08_mlp.py` added a second
+nonlinear model family. It answers whether the gain over logistic regression
+comes from nonlinearity in general or from trees in particular.
+
+- **Model.** A small MLP (scikit-learn `MLPClassifier`: ReLU, Adam, early
+  stopping on a random 10% of the training rows) on exactly the same encoded
+  inputs as logistic regression. Binary task, all four tiers.
+- **Selection, on 2024 only.** Hidden layers {(64), (128, 64)} × L2 alpha
+  {1e-4, 1e-3}, chosen by mean monthly log loss. Result: one layer of 64
+  units, alpha 1e-4. The two-layer net overfit.
+
+2024 selection log loss: trees 0.314, MLP 0.326, LR 0.358.
+
+**Test months**, scored once with three random seeds:
+
+| Model | ROC-AUC | Brier | Log loss | AUC before 09:00 |
+|---|---|---|---|---|
+| Logistic regression (linear) | 0.793 | 0.117 | 0.381 | 0.629 |
+| MLP, single seed (nonlinear) | 0.819–0.821 | 0.102 | 0.344–0.347 | 0.630–0.634 |
+| MLP, 3 seeds averaged | 0.823 | 0.101 | 0.342 | 0.639 |
+| **Boosted trees (nonlinear)** | **0.828** | **0.099** | **0.335** | **0.647** |
+
+![Partial dependence: LR, MLP, trees](figures/mlp_partial_dependence.png)
+
+- **Nonlinearity is the gain.** The averaged MLP beats LR by 0.031 AUC
+  (day-bootstrap 95% CI [0.027, 0.034]), in all 20 test months.
+- **Trees still win.** They beat the averaged MLP by 0.005 AUC (CI
+  [0.003, 0.007]), in 19 of 20 months, and a single MLP by about 0.008.
+  A single network's AUC moves by 0.002 across seeds; the trees are
+  deterministic.
+- **Same pattern, different shape.** Both nonlinear models learn the steep
+  rise in risk as the inbound delay grows to about 50 min. The trees then stay
+  flat (piecewise constant); the MLP keeps extrapolating upward (66% at
+  180 min).
+
+**Disclosure:** a smoke test while writing the script scored one test month
+(2025-06). The grid had been fixed beforehand and was not changed.
+
 ## 4. Where the skill comes from: permutation importance
 
 Binary HGB with all four tiers is refit on every test month exactly as in
@@ -250,6 +290,7 @@ uv run python scripts/05_evaluate.py --task binary --jobs 2      # ~10 min (+ bo
 uv run python scripts/05_evaluate.py --task multiclass --jobs 2  # ~15 min (+ bootstrap)
 uv run python scripts/06_figures.py                          # results/figures/*.png
 uv run python scripts/07_analysis.py                         # ~6 min: importance + group errors
+uv run python scripts/08_mlp.py                              # ~10 min: small MLP vs LR and trees
 ```
 
 Every step is deterministic (`random_state=0`, fixed bootstrap seed), so a
@@ -270,6 +311,7 @@ uv run mlflow ui --backend-store-uri sqlite:///mlflow.db
 | `results/<task>/fold_metrics.csv` | Metrics per test month and model |
 | `results/<task>/predictions.parquet` | Every test flight's class probabilities from every model (`<model>__p<class>`) |
 | `results/analysis/*.csv` | Permutation importance and group errors |
+| `results/mlp/*` | MLP selection, test summary, monthly AUC, predictions, partial dependence |
 | `results/figures/*.png` | All figures; copies are in `docs/modeling/figures/` |
 | `results/round1/` | Round-1 selection and test outputs, kept for the record |
 
@@ -280,12 +322,13 @@ uv run mlflow ui --backend-store-uri sqlite:///mlflow.db
 | `src/ml_model/tasks.py` | Labels: binary ≥ 15 min, three classes with edges 15 and 60 |
 | `src/ml_model/folds.py` | Loads the table with stable categories; rolling monthly folds with the label-known boundary |
 | `src/ml_model/baselines.py` | Hour × carrier baseline, with fallback to carrier, then overall |
-| `src/ml_model/models.py` | LR and HGB pipelines |
+| `src/ml_model/models.py` | LR, MLP and HGB pipelines (LR and MLP share one encoder) |
 | `src/ml_model/metrics.py` | Binary and three-class scores; day-level bootstrap |
 | `scripts/04_select.py` | 2024 selection |
 | `scripts/05_evaluate.py` | One-time test scoring, predictions, MLflow |
 | `scripts/06_figures.py` | Result figures |
 | `scripts/07_analysis.py` | Permutation importance and group errors |
+| `scripts/08_mlp.py` | Small MLP: 2024 selection, test scoring with three seeds, comparison with LR and trees |
 | `tests/test_ml_model.py` | Label edges, fold boundary, baseline fallback, three-class metrics |
 
 ## 8. Continuing from here
