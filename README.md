@@ -14,6 +14,7 @@ changes ownership.
 |---|---|
 | Data pipeline | Charlie Chan and Mark |
 | Modelling | Andrew Liao and Xinran Li |
+| LLM extension (optional) | Andrew Liao |
 | Presentation and written report | Whole team |
 
 ## How to run
@@ -22,3 +23,13 @@ Check [pipeline.md](./PIPELINE.md) to find out more
 
 Modelling (scripts 04 to 07), results and figures, and how to reproduce them:
 [docs/modeling/MODELING_RESULTS.md](./docs/modeling/MODELING_RESULTS.md).
+
+LLM extension (scripts 08 and 09): local Gemma 4 models through Ollama, compared
+with the trained models on the same test flights. Decisions and results:
+[revisionHistory.md](./revisionHistory.md), R18 and R19.
+
+```bash
+uv run python scripts/08_llm_icl.py --test             # checks, a small run and a run-time estimate
+uv run python scripts/08_llm_icl.py                    # binary; resumable, ends with results/llm/RESULTS.md
+uv run python scripts/08_llm_icl.py --task multiclass  # under 15 / 15-59 / 60+ minutes
+```

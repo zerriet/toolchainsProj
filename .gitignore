@@ -26,3 +26,6 @@ results/
 mlruns/
 mlartifacts/
 mlflow.db
+
+# Run logs
+*.log

@@ -199,3 +199,40 @@ Later round: 6 validation gates, 7 SHA256 and DuckDB reports, 8 extra tiers,
   the old outputs.
 - The 2026 months were not built locally (no 2026 data on this machine).
 - Justification document rewrite (phase 9).
+
+---
+
+## Part 4: LLM extension (branch `llm-icl`)
+
+### R18 — 2026-11-14 — Andrew — in-context learning baseline
+- **Decision, scope:** the LLM baseline deferred in R10 is added as an optional
+  extension. It does not change the pipeline, the target or the folds.
+- *What:* `scripts/08_llm_icl.py` gives local Gemma 4 models (Ollama, temperature 0)
+  the same honest t1–t4 features as the trees, as CSV rows, plus labelled example
+  flights from the 3 months before the test month, and asks for the probability of
+  each outcome. `scripts/09_llm_results.py` scores the replies against the boosted
+  trees, logistic regression and hour × carrier baseline on the same test flights,
+  with day-level bootstrap CIs, and draws the figures.
+- *Why:* tests whether a general model can rank delay risk without training, and
+  whether examples or reasoning help.
+- *Runs shown in the figures:*
+  - Binary (15+ min late), thinking off: E2B, E4B, 12B and 26B with 0, 4, 16, 64
+    and 256 examples, on 1,000 flights (50 per month × 20 months).
+  - Binary, thinking budget: E4B and 26B with 0 examples, thinking off, 256 and
+    1,024 tokens, on 100 flights.
+  - Multiclass (under 15 / 15–59 / 60+ min): E4B and 26B with 0, 3, 15, 63 and 255
+    examples, on 500 flights.
+- *Files:* `scripts/08_llm_icl.py`, `scripts/09_llm_results.py`, `src/llm/icl.py`,
+  `tests/test_llm_icl.py`.
+- *Verified by:* 67 tests pass; 0% unparsed replies in every run shown.
+
+### R19 — 2026-11-15 — Andrew — results (ROC AUC)
+- *Binary vs examples:* the best LLM is 26B with no examples, 0.785 [0.751, 0.820].
+  Boosted trees 0.866, logistic regression 0.821, baseline 0.739. Only 26B beats the
+  baseline; E2B is at chance. Examples did not help 26B and mostly hurt.
+- *Thinking budget:* thinking helped. 26B went from 0.709 (off) to 0.755 (256) to
+  0.792 (1,024); E4B from 0.591 to 0.658. Only 100 flights, so the CIs are wide.
+- *Multiclass:* 60+ min late, 26B reaches 0.721 at 3 examples vs 0.849 for the trees
+  and 0.685 for the baseline. 15+ min late, 26B reaches 0.725 with no examples vs
+  0.847 for the trees.
+- *Files:* `results/llm/RESULTS.md`, `results/llm_multiclass/RESULTS.md` (not in git).
