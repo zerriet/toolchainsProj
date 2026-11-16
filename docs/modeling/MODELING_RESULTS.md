@@ -274,7 +274,12 @@ table is in `results/analysis/group_errors.csv`.
 
 Requirements: [uv](https://docs.astral.sh/uv/), Python 3.13 (uv installs it),
 about 15 GB RAM. Everything runs on CPU. The timings below are from a 4-vCPU
-machine (AWS g4dn.xlarge) with `--jobs 2`.
+machine (AWS g4dn.xlarge) with `--jobs 2`, measured before the threading fix
+(revisionHistory.md, R21–R22). Workers and threads are now sized to the machine
+automatically; `--jobs` overrides it. On an 18-core laptop the binary part of
+`04_select.py` takes about 3 min.
+`04_select.py --task binary` runs one task, and an interrupted run resumes
+from `results/selection_progress.jsonl`.
 
 ```bash
 uv sync --locked

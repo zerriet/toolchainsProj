@@ -26,10 +26,11 @@ from src.data_preparation.preprocess import (
 )
 from src.data_preparation.provenance import RowCounts, write_manifest
 from src.data_preparation.schema import features_schema
-from src.data_preparation.table import model_ready, select_targets
+from src.data_preparation.table import check_weather_coverage, model_ready, select_targets
 from src.data_preparation.validated_raw import (
     bts_file_month, bts_files, load_asos, load_bts, load_runways,
 )
+from src.utils.cli import require, run
 from src.utils.constants import (
     ASOS_DATA_PATH, FEATURES_PATH, INBOUND_MAX_GAP, MANIFEST_PATH, PREDICTION_HORIZON,
     REALTIME_LAG, ROW_COUNTS_PATH, RUNWAYS_PATH, TARGET_AIRPORTS, WEATHER_MAX_AGE,
@@ -105,8 +106,7 @@ def main(argv: list[str] | None = None) -> int:
                str(asos.quarantine_path) if asos.quarantined_rows else "")
     counts.log("ASOS reports used", weather.height)
 
-    if not RUNWAYS_PATH.is_file():
-        parser.error(f"{RUNWAYS_PATH} is missing; run scripts/01_download.py --source runways")
+    require(RUNWAYS_PATH, "run scripts/01_download.py --source runways")
     runways = RunwaysPreprocessor().run(load_runways())
 
     departures = build_features(legs, weather, runways, airports=airports)
@@ -116,6 +116,7 @@ def main(argv: list[str] | None = None) -> int:
     counts.log("Operated departures (targets, diverted included)", targets.height)
     counts.log("  targets with an inbound leg", targets["has_inbound"].sum())
     counts.log("  targets with a usable weather report", targets["wx_valid_utc"].is_not_null().sum())
+    check_weather_coverage(targets)
     counts.log("  targets flagged as suspected tail swaps", targets["tail_swap_suspected"].sum())
 
     table = model_ready(targets)
@@ -140,4 +141,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    run(main)

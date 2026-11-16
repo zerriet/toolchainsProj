@@ -23,8 +23,6 @@ from pathlib import Path
 import mlflow
 import numpy as np
 import pandas as pd
-from joblib import Parallel, delayed
-from threadpoolctl import threadpool_limits
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -34,7 +32,9 @@ from src.ml_model.baselines import hour_carrier_baseline
 from src.ml_model.folds import load_table, monthly_folds
 from src.ml_model.metrics import day_bootstrap, scores
 from src.ml_model.models import make_hgb, make_lr
-from src.ml_model.tasks import make_labels, n_classes
+from src.ml_model.parallel import run_parallel
+from src.ml_model.tasks import load_selection, make_labels, n_classes
+from src.utils.cli import run
 from src.utils.constants import FEATURE_TIERS, MANIFEST_PATH, TARGET
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -64,10 +64,13 @@ def main() -> None:
     ap.add_argument("--first", default="2025-01")
     ap.add_argument("--last", default="2026-12", help="last test month (clipped to the data)")
     ap.add_argument("--n-boot", type=int, default=200)
-    ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--jobs", type=int, default=None,
+                    help="parallel workers (default: sized to this machine and the number of folds)")
+    ap.add_argument("--threads-per-job", type=int, default=None,
+                    help="threads per worker (default: usable cores // workers)")
     args = ap.parse_args()
 
-    selection = json.loads((ROOT / "results" / "selection.json").read_text())[args.task]
+    selection = load_selection(args.task)
     out_dir = ROOT / "results" / args.task
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -78,9 +81,10 @@ def main() -> None:
           f"selection {selection}")
 
     warnings.simplefilter("ignore")
-    with threadpool_limits(2):
-        results = Parallel(n_jobs=args.jobs, backend="threading", verbose=5)(
-            delayed(run_fold)(df, f, args.task, selection) for f in folds)
+    # Largest training sets (latest test months) first, so no long fold runs alone at the end.
+    results = run_parallel(run_fold, [(df, f, args.task, selection) for f in folds],
+                           n_jobs=args.jobs, threads_per_job=args.threads_per_job,
+                           cost=lambda job: len(job[1].train_index))
 
     # Pooled predictions, one row per test flight.
     test_idx = np.concatenate([f.test_index for f, _ in results])
@@ -161,4 +165,4 @@ def print_summary(summary: pd.DataFrame, task: str) -> None:
 
 
 if __name__ == "__main__":
-    main()
+    run(main)
