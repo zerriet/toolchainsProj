@@ -3,7 +3,7 @@
 ## Is Your Flight Already Late?
 
 Team 17's final project for **06-763 Systems and Toolchains for AI Engineers**.  
-We ask: **two hours before a scheduled departure from Airport, can we predict whether the flight will depart late, and how much do airport conditions, inbound aircraft, and weather improve on the schedule alone?** The intended users are travelers and airport or airline operations staff.
+We ask: **two hours before a scheduled departure from Pittsburgh (PIT), can we predict whether the flight will depart at least 15 minutes late, and how much do airport conditions, inbound aircraft, and weather improve on the schedule alone?** The intended users are travelers and airport or airline operations staff.
 
 ## Team and responsibilities
 
@@ -19,17 +19,81 @@ changes ownership.
 
 ## How to run
 
-Check [pipeline.md](./PIPELINE.md) to find out more
+Run the steps **in order** from the repository root. Each step reads files the
+previous one wrote. `data/`, `results/` and `mlflow.db` are not in Git, so
+everyone regenerates them locally. No accounts or API keys are needed: the data
+sources are public, and the LLM step runs on your own machine.
 
-Modelling (scripts 04 to 07), results and figures, and how to reproduce them:
-[docs/modeling/MODELING_RESULTS.md](./docs/modeling/MODELING_RESULTS.md).
+### 0. Setup
 
-LLM extension (scripts 08 and 09): local Gemma 4 models through Ollama, compared
-with the trained models on the same test flights. Decisions and results:
-[revisionHistory.md](./revisionHistory.md), R18 and R19.
+Install [uv](https://docs.astral.sh/uv/), then:
 
 ```bash
-uv run python scripts/08_llm_icl.py --test             # checks, a small run and a run-time estimate
-uv run python scripts/08_llm_icl.py                    # binary; resumable, ends with results/llm/RESULTS.md
-uv run python scripts/08_llm_icl.py --task multiclass  # under 15 / 15-59 / 60+ minutes
+uv sync                 # Python 3.13 and the locked dependencies
+uv run pytest -q        # 89 tests, about 10 s
 ```
+
+### 1. Data pipeline (scripts 01–02)
+
+Details: [PIPELINE.md](./PIPELINE.md).
+
+```bash
+uv run python scripts/01_download.py --start 2023-01 --end 2026-08      # BTS flights, PIT weather, runways
+uv run python scripts/02_prepare_data.py --start 2023-01 --end 2026-08  # -> data/processed/pit_departures.parquet
+```
+
+### 2. Modelling (scripts 04–07)
+
+Details and results: [docs/modeling/MODELING_RESULTS.md](./docs/modeling/MODELING_RESULTS.md).
+
+```bash
+uv run python scripts/04_select.py                      # settings chosen on 2024 -> results/selection.json
+uv run python scripts/05_evaluate.py --task binary      # -> results/binary/predictions.parquet, MLflow runs
+uv run python scripts/05_evaluate.py --task multiclass  # -> results/multiclass/
+uv run python scripts/06_figures.py                     # -> results/figures/ (needs both 05 runs)
+uv run python scripts/07_analysis.py                    # -> results/analysis/ (needs both 05 runs)
+uv run mlflow ui --backend-store-uri sqlite:///mlflow.db  # browse the logged runs
+```
+
+Parallel fits size themselves to the machine: one worker per usable core while
+there are more fits than cores, with spare cores given to each fit as threads
+when there are fewer. "Usable" respects container and cloud CPU limits. The plan
+is printed at the start, e.g. `180 jobs on 18 usable cores: 18 workers x 1 thread
+each`. Use `--jobs N` (and optionally `--threads-per-job`) to override it, for
+example a smaller number for a quieter laptop.
+`04_select.py --task binary` selects only the binary settings. Stopping
+`04_select.py` with Ctrl+C keeps finished fits, and the next run resumes (add
+`--fresh` to start over).
+
+### 3. LLM extension (scripts 08–09, optional)
+
+Local Gemma 4 models through [Ollama](https://ollama.com), compared with the
+trained models on the same test flights. Decisions and results:
+[revisionHistory.md](./revisionHistory.md), R18 and R19. **It needs step 2's
+`05_evaluate.py` output for the same task first**, because the report compares
+against those predictions.
+
+```bash
+# Install and start Ollama (the desktop app runs the server), then pull models.
+ollama pull gemma4:26b                     # the defaults also use e2b, e4b, 12b and 31b
+
+uv run python scripts/08_llm_icl.py --test --models gemma4:26b   # checks, a small run, a time estimate
+uv run python scripts/08_llm_icl.py --models gemma4:26b          # binary; resumable -> results/llm/RESULTS.md
+uv run python scripts/08_llm_icl.py --task multiclass --models gemma4:26b  # needs 05 --task multiclass
+uv run python scripts/09_llm_results.py --test                   # rebuild a report without new LLM calls
+
+ollama stop gemma4:26b                     # free the model's memory afterwards
+```
+
+Leave out `--models` to run every default model (all five must be pulled). The
+larger models need tens of GB of disk and memory.
+
+### Run order at a glance
+
+```
+01_download → 02_prepare_data → 04_select → 05_evaluate (binary, multiclass) → 06_figures, 07_analysis
+                                                       └──────────────→ 08_llm_icl → 09_llm_results
+```
+
+Observations from the first full local run, and the fixes they led to, are in
+[observationTestRunReport.md](./observationTestRunReport.md).

@@ -9,6 +9,7 @@ from datetime import timedelta
 
 import polars as pl
 
+from src.utils.cli import PipelineError
 from src.utils.constants import (
     FEATURE_COLUMNS, KEY_COLUMNS, LEAKY_COLUMNS, REALTIME_LAG, SCHEDULED_DEPARTURE, TARGET,
 )
@@ -36,6 +37,23 @@ def select_targets(departures: pl.DataFrame) -> pl.DataFrame:
     if missing.height:
         raise ValueError(f"{missing.height} operated departures have no DepDelay; inspect the source")
     return operated
+
+
+def check_weather_coverage(targets: pl.DataFrame) -> None:
+    """Fail if any month has no weather at all: that means a missing weather
+    file, not bad weather, and would otherwise publish null weather columns."""
+    months = (
+        targets.group_by(pl.col("FlightDate").dt.month_start().alias("month"))
+        .agg(pl.col("wx_valid_utc").is_not_null().sum().alias("matched"))
+        .filter(pl.col("matched") == 0)
+        .sort("month")
+    )
+    if months.height:
+        shown = ", ".join(f"{m:%Y-%m}" for m in months["month"].to_list()[:6])
+        raise PipelineError(
+            f"no weather report matched any departure in {months.height} month(s): {shown}. "
+            f"Download the weather (scripts/01_download.py --source weather --start "
+            f"{months['month'][0]:%Y-%m} --end {months['month'][-1]:%Y-%m})")
 
 
 def model_ready(targets: pl.DataFrame, *, lag: timedelta = REALTIME_LAG) -> pl.DataFrame:

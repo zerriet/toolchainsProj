@@ -23,7 +23,7 @@ nothing here changes a model or a setting.
 Writes results/analysis/*.csv and results/figures/analysis_*.png.
 """
 
-import json
+import argparse
 import sys
 import warnings
 from pathlib import Path
@@ -34,9 +34,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from joblib import Parallel, delayed
 from sklearn.metrics import log_loss, roc_auc_score
-from threadpoolctl import threadpool_limits
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -45,7 +43,9 @@ from src.dataset import tier_columns
 from src.ml_model.folds import load_table, monthly_folds
 from src.ml_model.metrics import day_bootstrap, scores
 from src.ml_model.models import make_hgb
-from src.ml_model.tasks import make_labels
+from src.ml_model.parallel import run_parallel
+from src.ml_model.tasks import load_selection, make_labels
+from src.utils.cli import require, run
 from src.utils.constants import FEATURE_TIERS, TARGET
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -78,14 +78,14 @@ def permute_fold(df, fold, y, params, columns, groups, seed):
     return te, base, shuffled
 
 
-def permutation_importance(df, folds, selection):
+def permutation_importance(df, folds, selection, n_jobs, threads_per_job):
     y = make_labels(df[TARGET].to_numpy(), "binary")
     columns = list(tier_columns(4))
     groups = {f"tier:{t}": list(cols) for t, cols in FEATURE_TIERS.items()}
     groups.update({f"feature:{c}": [c] for c in columns})
-    with threadpool_limits(2):
-        parts = Parallel(n_jobs=2, backend="threading", verbose=5)(
-            delayed(permute_fold)(df, f, y, selection, columns, groups, 0) for f in folds)
+    parts = run_parallel(permute_fold, [(df, f, y, selection, columns, groups, 0) for f in folds],
+                         n_jobs=n_jobs, threads_per_job=threads_per_job,
+                         cost=lambda job: len(job[1].train_index))
 
     idx = np.concatenate([te for te, _, _ in parts])
     y_te = y[idx]
@@ -114,7 +114,8 @@ def permutation_importance(df, folds, selection):
 def group_table(pred: pd.DataFrame, df: pd.DataFrame) -> pd.DataFrame:
     """Scores of the saved binary predictions inside groups of test flights."""
     meta = df.loc[pred.index]
-    assert (meta["FlightDate"].astype(str).to_numpy() == pred["FlightDate"].astype(str).to_numpy()).all()
+    if not (meta["FlightDate"].astype(str).to_numpy() == pred["FlightDate"].astype(str).to_numpy()).all():
+        raise ValueError("saved predictions do not line up with the feature table; rerun 05_evaluate.py")
     hour = meta["sched_hour_local"].astype(int)
     bad_wx = (meta[["wx_rain", "wx_snow", "wx_thunder", "wx_fog_mist"]].fillna(0).sum(axis=1) > 0)
     carriers = meta["Reporting_Airline"].astype(str)
@@ -212,20 +213,31 @@ def figures(imp: pd.DataFrame, groups: pd.DataFrame) -> None:
 
 
 def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--jobs", type=int, default=None,
+                    help="parallel workers (default: sized to this machine and the number of folds)")
+    ap.add_argument("--threads-per-job", type=int, default=None,
+                    help="threads per worker (default: usable cores // workers)")
+    args = ap.parse_args()
+    warnings.simplefilter("ignore")
+    # Check every input before writing anything.
+    selection = load_selection("binary")["hgb"]
+    binary_path = require(RES / "binary" / "predictions.parquet",
+                          "run scripts/05_evaluate.py --task binary")
+    mc_path = require(RES / "multiclass" / "predictions.parquet",
+                      "run scripts/04_select.py --task multiclass, then 05_evaluate.py --task multiclass")
     OUT.mkdir(parents=True, exist_ok=True)
     FIG.mkdir(parents=True, exist_ok=True)
-    warnings.simplefilter("ignore")
-    selection = json.loads((RES / "selection.json").read_text())["binary"]["hgb"]
     df = load_table()
     folds = monthly_folds(df, "2025-01", "2026-12")
 
-    pred = pd.read_parquet(RES / "binary" / "predictions.parquet")
+    pred = pd.read_parquet(binary_path)
     groups = group_table(pred, df)
     groups.to_csv(OUT / "group_errors.csv", index=False)
-    mc = multiclass_groups(pd.read_parquet(RES / "multiclass" / "predictions.parquet"), df)
+    mc = multiclass_groups(pd.read_parquet(mc_path), df)
     mc.to_csv(OUT / "group_errors_multiclass.csv", index=False)
 
-    imp, auc0, ll0 = permutation_importance(df, folds, selection)
+    imp, auc0, ll0 = permutation_importance(df, folds, selection, args.jobs, args.threads_per_job)
     imp.to_csv(OUT / "permutation_importance.csv", index=False)
     saved = roc_auc_score(pred["y"], pred["hgb__t4_weather__p1"])
     print(f"refit check: AUC {auc0:.4f} (saved predictions {saved:.4f}), log loss {ll0:.4f}")
@@ -242,4 +254,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    run(main)

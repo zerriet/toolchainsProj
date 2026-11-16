@@ -184,14 +184,22 @@ def preflight(models, args):
     df = load_table()
     folds = monthly_folds(df, args.first, args.last)
     print(f"ok  {len(df):,} rows; {len(folds)} test months {folds[0].test_month} .. {folds[-1].test_month}")
-    if args.reference.is_file():
+    # The report compares against 05_evaluate.py's predictions. Without them a
+    # full run would spend hours on LLM calls and only fail at the report step.
+    fix = f"run scripts/04_select.py --task {args.task}, then 05_evaluate.py --task {args.task}"
+    problem = None
+    if not args.reference.is_file():
+        problem = f"no reference predictions at {args.reference}"
+    else:
         try:
             reference_probs(df, folds, pd.read_parquet(args.reference))
             print(f"ok  reference predictions line up: {args.reference}")
         except ValueError as e:
-            print(f"WARN reference predictions: {e}. Rerun 05_evaluate.py --task {args.task} first.")
-    else:
-        print(f"WARN no reference predictions at {args.reference}; the report needs them.")
+            problem = f"reference predictions do not match the feature table ({e})"
+    if problem and not args.no_report:
+        sys.exit(f"{problem}; the report needs them. {fix} (or pass --no-report)")
+    if problem:
+        print(f"WARN {problem}; --no-report is set, so the LLM run continues. {fix} before 09.")
     return df, folds
 
 
@@ -217,7 +225,7 @@ def estimate(records: pd.DataFrame, n_months: int, args) -> None:
           f"= {sum(total.values()):.2f} h (deadline --hours {args.hours})")
 
 
-def main() -> None:
+def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--test", action="store_true", help="checks, tiny run into results/llm_test, estimate")
     ap.add_argument("--task", choices=("binary", "multiclass"), default="binary")
@@ -307,9 +315,16 @@ def main() -> None:
         estimate(rec, len(months), args)
     if not args.no_report:
         print("\n== building results (09_llm_results.py)", flush=True)
-        subprocess.run([sys.executable, str(ROOT / "scripts" / "09_llm_results.py"), "--task", args.task,
-                        *(["--test"] if args.test else [])], check=False)
+        report = subprocess.run([sys.executable, str(ROOT / "scripts" / "09_llm_results.py"),
+                                 "--task", args.task, "--reference", str(args.reference),
+                                 *(["--test"] if args.test else [])], check=False)
+        if report.returncode:
+            print(f"report failed (exit {report.returncode}); the LLM replies are saved, so rerun "
+                  f"09_llm_results.py{' --test' if args.test else ''} --task {args.task} after fixing it",
+                  file=sys.stderr)
+        return report.returncode
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

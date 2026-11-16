@@ -45,6 +45,7 @@ from src.llm.icl import reference_probs
 from src.ml_model.folds import load_table, monthly_folds
 from src.ml_model.metrics import day_bootstrap, scores
 from src.ml_model.tasks import make_labels, n_classes
+from src.utils.cli import require, run
 from src.utils.constants import TARGET
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -505,9 +506,13 @@ def main() -> None:
     name = "llm" if task == "binary" else f"llm_{task}"
     run_dir = ROOT / "results" / (f"{name}_test" if args.test else name)
     out = run_dir / task
-    out.mkdir(parents=True, exist_ok=True)
 
-    cfg = json.loads((run_dir / "run_config.json").read_text())
+    run_flag = " --test" if args.test else ""
+    cfg = json.loads(require(run_dir / "run_config.json",
+                             f"run scripts/08_llm_icl.py{run_flag} --task {task} first").read_text())
+    require(run_dir / "raw.jsonl", f"run scripts/08_llm_icl.py{run_flag} --task {task} first")
+    require(reference, f"run scripts/04_select.py --task {task}, then 05_evaluate.py --task {task}")
+    out.mkdir(parents=True, exist_ok=True)
     if cfg.get("task", "binary") != task:
         sys.exit(f"{run_dir} holds a {cfg.get('task', 'binary')} run; pass --task {cfg.get('task', 'binary')}")
     rec = pd.read_json(run_dir / "raw.jsonl", lines=True).drop_duplicates(["config", "row"], keep="last")
@@ -526,4 +531,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    run(main)

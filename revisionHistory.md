@@ -236,3 +236,104 @@ Later round: 6 validation gates, 7 SHA256 and DuckDB reports, 8 extra tiers,
   and 0.685 for the baseline. 15+ min late, 26B reaches 0.725 with no examples vs
   0.847 for the trees.
 - *Files:* `results/llm/RESULTS.md`, `results/llm_multiclass/RESULTS.md` (not in git).
+
+### R20 — 2026-11-15 — Mark (with Claude) — first full local test run
+- *What:* ran data → modelling → LLM on an 18-core laptop and recorded the
+  findings in [observationTestRunReport.md](observationTestRunReport.md).
+- *Issues found:* (1) `09_llm_results.py` failed because `04`/`05` had not been
+  run locally (`results/` is not in Git) and `08` doesn't check for their output;
+  (2) `04_select.py` was far slower than documented (52 min for 154 of 360 fits,
+  151 threads, loud fans), because the thread limit set in the main thread never
+  reached joblib's worker threads; (3) no resume, no `--task` option, and the
+  slowest jobs ran last; (4) only `gemma4:26b` was pulled, and the model stays
+  loaded after a run; (5) the local table ends at 2025-12, so local test results
+  cover 12 months, not 20.
+
+### R21 — 2026-11-15 — Mark (with Claude) — modelling run-time fixes
+- *What:* `src/ml_model/parallel.py` applies the OpenMP limit inside each worker
+  thread (BLAS once around the run). `--jobs` defaults to cores ÷ 2, with
+  `--threads-per-job`, in `04`, `05` and `07`. Jobs start largest first.
+  `04_select.py` saves every finished fit to `results/selection_progress.jsonl`
+  and resumes from it (`--fresh` starts over; records from another feature table
+  are ignored), and gained `--task` and `--results-dir`.
+- *Results unchanged:* thread settings change speed only. All 75 candidate scores
+  for one month were identical old vs new, and the same settings were chosen.
+- *Verified by:* 71 tests pass. One month of binary fits went from 202 s to 20 s.
+  The full binary selection took ~3.5 min (was ~40 min). Ctrl+C after 30 s then a
+  rerun resumed from 17 saved fits and chose the same settings.
+- *Docs:* README now lists every command from setup to the LLM report, in order;
+  its question names PIT and the 15-minute threshold. `MODELING_RESULTS.md` notes
+  that its timings predate this fix.
+- *Files:* `src/ml_model/parallel.py`, `src/ml_model/checkpoint.py`,
+  `scripts/04_select.py`, `scripts/05_evaluate.py`, `scripts/07_analysis.py`,
+  `tests/test_parallel_and_checkpoint.py`, `README.md`,
+  `docs/modeling/MODELING_RESULTS.md`, `observationTestRunReport.md`.
+- *Open:* `08` preflight check for `results/<task>/predictions.parquet` and
+  model unloading (Andrew); Xinran to review the threading change and refresh the
+  documented timings.
+
+### R22 — 2026-11-15 — Mark (with Claude) — worker sizing adapts to the machine
+- *Why:* R21's fixed default (cores ÷ 2 workers × 2 threads) was a guess, and
+  the code runs on very different machines (an 18-core laptop, a 4-vCPU cloud
+  machine, possibly CPU-limited containers).
+- *Measured:* 30 selection fits on 18 cores: 18 workers × 1 thread 36 s, 9 × 2
+  39 s, 6 × 3 47 s, 3 × 6 63 s. Each extra worker added about 0.07 GB, so memory
+  doesn't limit the worker count.
+- *What:* `plan_workers` picks one worker per usable core while there are more
+  jobs than cores, and gives spare cores to each job as threads when there are
+  fewer (e.g. 12 folds on 18 cores → 12 × 1; 1 job → 1 × 18; 4 vCPUs → 4 × 1).
+  "Usable cores" come from joblib, which respects container CPU limits and CPU
+  affinity, unlike `os.cpu_count()`. `--jobs` / `--threads-per-job` now default
+  to automatic and override it when given. The plan is printed at the start.
+- *Verified by:* 77 tests pass (sizing cases for several machine shapes). The
+  full binary selection took 179 s (211 s with R21's default) and chose the same
+  settings as `MODELING_RESULTS.md` round 2.
+- *Files:* `src/ml_model/parallel.py`, `scripts/04_select.py`, `05_evaluate.py`,
+  `07_analysis.py`, `tests/test_parallel_and_checkpoint.py`, `README.md`,
+  `docs/modeling/MODELING_RESULTS.md`, `observationTestRunReport.md`.
+
+### R23 — 2026-11-15 — Mark (with Claude) — verification rerun after the fixes
+- *What:* reran `04_select.py --task binary`, `05_evaluate.py --task binary` and
+  `09_llm_results.py --test` on the same laptop; results added to
+  [observationTestRunReport.md](observationTestRunReport.md) ("Rerun after the fixes").
+- *Run times:* `04` binary 3.3 min (was 154 of 360 fits in 52 min); `05` binary
+  56 s (12 workers × 1 thread); `09 --test` succeeded (it failed in R20).
+- *Reproduction:* the selection is identical to `MODELING_RESULTS.md` round 2
+  (log loss 0.3137). Test AUC is 0.822 vs the documented 0.828 (this machine
+  has 2025 test months only). Tier gains, the gain over baseline [0.115, 0.130],
+  and the +0.061 leaky gap all match.
+- *Analysis:* the top 10 selection settings lie within 0.0007 log loss. Month by
+  month, the winner vs the runner-up is 0.00018 ± 0.00039, so the choice among them
+  doesn't matter.
+- *LLM test:* 0% unparsed replies; `gemma4:26b` takes 0.4–19 s per prediction
+  depending on examples and thinking. The 6-flight AUCs are not meaningful.
+- *New open item:* `09`'s report hard-codes "Mac Studio" in its timing note (Andrew).
+- *Not yet run here:* three-class `04`/`05`, `06`, `07`, and the full LLM run.
+
+### R24 — 2026-11-15 — Mark (with Claude) — exception handling across scripts 01–09
+- *Why:* the first test run hit raw tracebacks (O3), and an audit found data gaps
+  that passed silently.
+- *What:* `src/utils/cli.py` adds `PipelineError` (an expected failure with a
+  fix), `require(path, how)` and `run(main)`, which prints one line and exits 1;
+  Ctrl+C exits 130; real bugs keep their traceback.
+  - **02 (data):** a missing BTS month in the requested range, an unreadable file,
+    a file from an older downloader (missing columns), a whole-file schema failure
+    and a month with no weather match now **stop the run** with the download
+    command. Before, they were skipped or produced null weather. Row-level
+    failures still warn and drop (phase 6).
+  - **04/05/07:** clear messages for a missing feature table, an empty month range,
+    and missing `selection.json` or task entry (`load_selection`). `07` checks
+    every input before writing (it left a partial `group_errors.csv`), and its
+    `assert` became an explicit error. Ctrl+C in `04` reports saved fits.
+  - **08/09:** `08` stops before LLM calls when the reference predictions are
+    missing or misaligned (unless `--no-report`), passes on the report's exit
+    status (a failed report used to exit 0), and forwards `--reference` to `09`.
+    `09` checks its inputs before creating folders.
+- *Correction:* the R20 finding that `08` didn't check for the reference was
+  wrong. It warned but continued.
+- *Verified by:* 89 tests pass (12 new). Each failure was triggered on this
+  machine and gave a one-line message and exit 1. A normal `02` run produced an
+  identical table.
+- *Files:* `src/utils/cli.py`, `src/data_preparation/validated_raw.py`, `table.py`,
+  `src/ml_model/folds.py`, `tasks.py`, `scripts/02`, `04`, `05`, `07`, `08`, `09`,
+  `tests/test_failure_handling.py`, `observationTestRunReport.md`.

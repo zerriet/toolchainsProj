@@ -17,10 +17,6 @@ wheels/
 # Downloaded datasets and derived data
 data/
 
-# Static resources
-resources
-data
-
 # Local model experiments and generated reports
 results/
 mlruns/
@@ -29,3 +25,6 @@ mlflow.db
 
 # Run logs
 *.log
+
+# Static resources (course materials, personal notes)
+resources/
