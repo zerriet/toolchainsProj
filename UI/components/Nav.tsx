@@ -1,0 +1,76 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+
+const PAGES = [
+  { href: "/", label: "Overview" },
+  { href: "/tiers/", label: "Tiers" },
+  { href: "/over-time/", label: "Over time" },
+  { href: "/explore/", label: "Explore" },
+  { href: "/selection/", label: "Selection" },
+  { href: "/llm/", label: "LLM" },
+];
+
+function ThemeToggle() {
+  const [theme, setTheme] = useState<"system" | "light" | "dark">("system");
+  useEffect(() => {
+    const saved = localStorage.getItem("theme");
+    if (saved === "light" || saved === "dark") setTheme(saved);
+  }, []);
+  useEffect(() => {
+    if (theme === "system") {
+      document.documentElement.removeAttribute("data-theme");
+      localStorage.removeItem("theme");
+    } else {
+      document.documentElement.setAttribute("data-theme", theme);
+      localStorage.setItem("theme", theme);
+    }
+  }, [theme]);
+  const next = { system: "light", light: "dark", dark: "system" } as const;
+  return (
+    <button
+      type="button"
+      onClick={() => setTheme(next[theme])}
+      className="rounded px-2 py-1 text-xs"
+      style={{ border: "1px solid var(--border)", color: "var(--text-secondary)" }}
+      aria-label="Change colour theme"
+    >
+      Theme: {theme}
+    </button>
+  );
+}
+
+export function Nav() {
+  const pathname = usePathname();
+  const normalized = pathname.endsWith("/") ? pathname : `${pathname}/`;
+  return (
+    <nav
+      className="sticky top-0 z-10 flex flex-wrap items-center gap-1 px-6 py-3"
+      style={{ background: "var(--page)", borderBottom: "1px solid var(--border)" }}
+    >
+      <span className="mr-4 text-sm font-semibold">Is your flight already late?</span>
+      {PAGES.map((page) => {
+        const active = page.href === "/" ? normalized === "/" : normalized.startsWith(page.href);
+        return (
+          <Link
+            key={page.href}
+            href={page.href}
+            className="rounded px-2.5 py-1 text-sm"
+            style={{
+              background: active ? "var(--wash)" : "transparent",
+              color: active ? "var(--text-primary)" : "var(--text-secondary)",
+              fontWeight: active ? 600 : 400,
+            }}
+          >
+            {page.label}
+          </Link>
+        );
+      })}
+      <span className="ml-auto">
+        <ThemeToggle />
+      </span>
+    </nav>
+  );
+}
