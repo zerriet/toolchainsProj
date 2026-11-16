@@ -1,69 +1,76 @@
 # Flight delay dataset and dataloader
 
-## Build the splits
+The pipeline writes one table, `data/processed/pit_departures.parquet`, sorted
+by scheduled UTC departure. It is not split. Build rolling-origin folds by
+choosing time windows on it: train on every month before the test month, then
+test on that month.
 
-From the repository root, run the splitter after preparing the processed
-feature Parquets.
-
-```bash
-uv run python scripts/03_split_data.py
-```
-
-It writes one Parquet per split to `data/split/`. Flights are ordered by
-scheduled UTC departure and allocated approximately 80% to `train`, 10% to
-`val`, and 10% to `test`, with the earliest flights in training. Flights
-with the same scheduled departure timestamp stay together. Rows missing a
-scheduled UTC departure or target are excluded. Use `--ratios TRAIN VAL TEST`
-to change the fractions and `--help` to see the input and output path options.
-
-## Load a split
+## Select a fold
 
 ```python
+from datetime import date
 from src.dataset import FlightDelayDataset
 
-dataset = FlightDelayDataset("val")
-X, y, metadata = dataset.collect()
+train = FlightDelayDataset(end=date(2024, 2, 1))
+test = FlightDelayDataset(start=date(2024, 2, 1), end=date(2024, 3, 1))
+X, y, metadata = test.collect()
 ```
 
-`collect()` loads the whole split as aligned Polars objects. `X` and
-`metadata` are DataFrames, and `y` is a Series containing signed departure
-delay in minutes. The `dataset.X`, `dataset.y`, and `dataset.metadata`
-properties are lazy Polars views for reading selected columns or computing
-summaries. The constructor accepts `split_dir` for a custom split directory.
-See the [column reference](dataset-columns.md) for meanings and null handling.
+`start` is inclusive and `end` exclusive, compared with `UTC_CRSDepTime`.
+`X` and `metadata` are Polars DataFrames and `y` is a Series of signed
+departure delay in minutes. The `X`, `y` and `metadata` properties are lazy
+views for reading selected columns. `months()` lists the months present.
+
+**Fold boundary:** a training flight scheduled late on the last day before the
+test month may not have departed until the test month began, so its label was
+not known at the boundary. Drop training rows with
+`label_known_utc >= test start`.
+
+## Feature tiers
+
+```python
+from src.dataset import tier_columns
+
+FlightDelayDataset(tier=2)        # t1 schedule + t2 airport today
+tier_columns(3)                   # the column names for tiers 1-3
+FlightDelayDataset(leaky=True)    # adds the leak_* comparison columns
+```
+
+Tiers are cumulative and follow the proposal: t1 schedule, t2 the airport's
+day so far, t3 the inbound aircraft, t4 weather. The `leak_*` columns ignore
+the cutoff on purpose. Use them only to measure how much a leak would inflate
+the score, never in honest evaluation.
 
 ## Iterate in batches
+
+For mini-batch models such as an MLP:
 
 ```python
 from src.dataset import FlightDelayDataLoader, FlightDelayDataset
 
 loader = FlightDelayDataLoader(
-    FlightDelayDataset("train"),
+    FlightDelayDataset(end=date(2024, 2, 1)),
     batch_size=4096,
     shuffle=True,
     seed=42,
-    columns=["Distance", "tmpf", "sknt"],
 )
-
 for epoch in range(2):
     loader.set_epoch(epoch)
     for X_batch, y_batch in loader:
-        # Apply your preprocessing and pass the batch to your model.
         ...
 ```
 
-The loader streams aligned `(X_batch, y_batch)` pairs with native Polars
-types. It reads all model features by default, or only the feature columns
-specified by `columns`. Batches preserve the split's chronological order
-with the default `shuffle=False`.
+The loader only reads rows inside the dataset's window, so shuffling reorders
+rows within one fold's training months and never crosses into its test month.
 
 | Option | Behavior |
 | --- | --- |
-| `batch_size` | Number of rows per batch. Defaults to 1,024. |
-| `drop_last` | Set to `True` to skip a final partial batch. Defaults to `False`. |
-| `shuffle` | When enabled, permutes Parquet row groups and mixes rows within bounded windows. |
-| `seed`, `set_epoch(epoch)` | A fixed seed and epoch reproduce the order for the same file and loader settings. Set the epoch before iterating to vary the order across training epochs. |
-| `shuffle_batches` | Number of batches per shuffle window. Defaults to 32. Larger windows mix more rows and use more memory. |
+| `batch_size` | Rows per batch. Defaults to 1,024. |
+| `drop_last` | Skip a final partial batch. Defaults to `False`. |
+| `shuffle` | Permute Parquet row groups and mix rows within bounded windows. |
+| `seed`, `set_epoch(epoch)` | Reproduce an order for the same file and settings. |
+| `shuffle_batches` | Batches per shuffle window. Defaults to 32. |
+| `columns` | A subset of the dataset's feature columns. |
 
-`len(loader)` returns the number of batches, accounting for `drop_last`.
-Apply your model's encoding and missing-value handling to the returned inputs.
+Fit scaling, imputation and encoding on each fold's training rows only, for
+example with a scikit-learn `Pipeline`.

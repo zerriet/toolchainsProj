@@ -2,8 +2,8 @@
 
 import re
 import sys
-from collections.abc import Iterator
-from datetime import date, timedelta
+from collections.abc import Collection, Iterator
+from datetime import date
 from itertools import chain
 from pathlib import Path
 
@@ -12,12 +12,9 @@ import polars as pl
 from pandera.errors import SchemaErrors
 
 from src.utils.constants import (
-    ASOS_COLUMNS, ASOS_DATA_PATH, ASOS_FIELDS, BTS_COLUMNS, RAW_DATA_PATH,
-    RUNWAY_COLUMNS, RUNWAYS_PATH,
+    ASOS_COLUMNS, ASOS_DATA_PATH, BTS_COLUMNS, RAW_DATA_PATH, RUNWAY_COLUMNS, RUNWAYS_PATH,
 )
 
-from .months import MONTH_OVERLAP, Month
-from .preprocess.bts import BTSPreprocessor
 from .schema import ASOS_SCHEMA, BTS_SCHEMA, RUNWAY_SCHEMA
 
 
@@ -65,87 +62,59 @@ def _validate(
         return frame.filter(~row_indices.is_in(sorted(invalid_rows)))
 
 
-def available_months(directory: Path = RAW_DATA_PATH / "bts") -> list[Month]:
-    """Find output months from eligible scheduled UTC departures."""
-    paths = [path for path in _parquet_files(directory, "*.parquet") if _bts_file_month(path)]
-    if not paths:
-        raise FileNotFoundError(f"No named monthly BTS files in {directory}")
-    processor = BTSPreprocessor()
-    dates = set()
-    for frame in _read_bts_frames(paths):
-        # Preserve the output's service-date fallback for unresolved UTC clocks.
-        partition_date = pl.coalesce(pl.col("UTC_CRSDepTime").dt.date(), pl.col("FlightDate"))
-        months = processor.scheduled_departures(frame).select(partition_date.dt.month_start().unique())
-        dates.update(months.collect().to_series().to_list())
-    if not dates:
-        raise ValueError(f"No eligible flights found in {directory}")
-    return [Month(day) for day in sorted(dates)]
-
-
-def _bts_file_month(path: Path) -> date | None:
+def bts_file_month(path: Path) -> date | None:
     match = re.fullmatch(r"bts[_-](\d{4})[_-](\d{2})", path.stem)
     return date(int(match[1]), int(match[2]), 1) if match else None
 
 
-def iter_bts(directory: Path = RAW_DATA_PATH / "bts", *, month: Month | None = None) -> Iterator[pl.DataFrame]:
-    """Yield validated monthly BTS frames with only the selected columns."""
-    paths = _parquet_files(directory, "*.parquet")
-    if month is not None:
-        first = (month.start - timedelta(days=3)).replace(day=1)
-        paths = [
-            path for path in paths
-            if (source := _bts_file_month(path)) is not None and first <= source <= month.end
-        ]
-    yield from _read_bts_frames(paths, month=month)
+def bts_files(
+    directory: Path = RAW_DATA_PATH / "bts", *, start: date | None = None, end: date | None = None,
+) -> list[Path]:
+    """List monthly BTS files whose month lies in [start, end], both inclusive."""
+    paths = [
+        path for path in _parquet_files(directory, "*.parquet")
+        if (month := bts_file_month(path)) is not None
+        and (start is None or month >= start) and (end is None or month <= end)
+    ]
+    if not paths:
+        raise FileNotFoundError(f"No monthly BTS files in {directory} for the selected months")
+    return paths
 
 
-def _read_bts_frames(paths: list[Path], *, month: Month | None = None) -> Iterator[pl.DataFrame]:
+def iter_bts(
+    paths: list[Path], *, airports: Collection[str] | None = None,
+) -> Iterator[pl.DataFrame]:
+    """Yield validated monthly BTS frames with only the selected columns.
+
+    With airports set, keep only flights departing from or arriving at them
+    before validating, so rows the pipeline never uses are not validated.
+    """
     for path in paths:
         frame = _read_parquet(path, BTS_COLUMNS)
-        if frame is not None and month is not None and frame.schema["FlightDate"] == pl.Date:
-            # Allow for time zones and arrival/actual-departure rollover before conversion.
-            frame = frame.filter(pl.col("FlightDate").is_between(
-                month.start - timedelta(days=3), month.end + timedelta(days=3), closed="left"
-            ))
-        if frame is not None:
-            validated = _validate(frame.select(BTS_COLUMNS), BTS_SCHEMA, path)
-            if validated is not None:
-                yield validated
-
-
-def iter_asos(directory: Path = ASOS_DATA_PATH, *, month: Month | None = None) -> Iterator[pl.DataFrame]:
-    """Yield validated station-year ASOS frames with only the selected columns."""
-    raw_columns = ["station", "valid", *ASOS_FIELDS]
-    for path in _parquet_files(directory, "*/*.parquet"):
-        if month is None:
-            frame = _read_parquet(path, raw_columns)
-        else:
-            start, end = month.utc_bounds(MONTH_OVERLAP)
-            match = re.search(r"[_-](\d{4})$", path.stem)
-            if match and not start.year <= int(match[1]) <= end.year:
-                continue
-            try:
-                scan = pl.scan_parquet(path).select(raw_columns)
-                dtype = scan.collect_schema()["valid"]
-                if dtype == pl.Datetime("ms", "UTC"):
-                    scan = scan.filter(pl.col("valid").is_between(start, end, closed="left"))
-                frame = scan.collect()
-            except (pl.exceptions.PolarsError, OSError) as error:
-                _warn(path, f"skipping file: {error}")
-                continue
         if frame is None:
             continue
-        if frame.schema["p01i"] == pl.String:
-            trace = (pl.col("p01i") == "T").fill_null(False)
-            inches = pl.col("p01i").cast(pl.Float64, strict=False)
-        else:
-            # Leave the original column for Pandera to report its invalid dtype.
-            trace = pl.lit(False)
-            inches = pl.lit(None, dtype=pl.Float64)
-        frame = frame.with_columns(
-            trace.alias("trace_precip"), inches.alias("precip_inches")
-        ).select(ASOS_COLUMNS)
-        validated = _validate(frame, ASOS_SCHEMA, path)
+        if airports is not None:
+            frame = frame.filter(pl.col("Origin").is_in(airports) | pl.col("Dest").is_in(airports))
+        validated = _validate(frame.select(BTS_COLUMNS), BTS_SCHEMA, path)
+        if validated is not None:
+            yield validated
+
+
+def iter_asos(
+    directory: Path = ASOS_DATA_PATH, *, stations: Collection[str] | None = None,
+    years: Collection[int] | None = None,
+) -> Iterator[pl.DataFrame]:
+    """Yield validated station-year ASOS frames with only the selected columns."""
+    for path in _parquet_files(directory, "*/*.parquet"):
+        if stations is not None and path.parent.name not in stations:
+            continue
+        match = re.search(r"[_-](\d{4})$", path.stem)
+        if years is not None and match and int(match[1]) not in years:
+            continue
+        frame = _read_parquet(path, ASOS_COLUMNS)
+        if frame is None:
+            continue
+        validated = _validate(frame.select(ASOS_COLUMNS), ASOS_SCHEMA, path)
         if validated is not None:
             yield validated
 
@@ -155,14 +124,17 @@ def _concatenate(frames: Iterator[pl.DataFrame], schema: pa.DataFrameSchema) -> 
     return pl.concat(chain((empty,), frames), rechunk=False)
 
 
-def load_bts(directory: Path = RAW_DATA_PATH / "bts", *, month: Month | None = None) -> pl.DataFrame:
-    """Read, validate, and concatenate all monthly BTS files."""
-    return _concatenate(iter_bts(directory, month=month), BTS_SCHEMA)
+def load_bts(paths: list[Path], *, airports: Collection[str] | None = None) -> pl.DataFrame:
+    """Read, validate, and concatenate monthly BTS files."""
+    return _concatenate(iter_bts(paths, airports=airports), BTS_SCHEMA)
 
 
-def load_asos(directory: Path = ASOS_DATA_PATH, *, month: Month | None = None) -> pl.DataFrame:
-    """Read, validate, and concatenate all station-year ASOS files."""
-    return _concatenate(iter_asos(directory, month=month), ASOS_SCHEMA)
+def load_asos(
+    directory: Path = ASOS_DATA_PATH, *, stations: Collection[str] | None = None,
+    years: Collection[int] | None = None,
+) -> pl.DataFrame:
+    """Read, validate, and concatenate station-year ASOS files."""
+    return _concatenate(iter_asos(directory, stations=stations, years=years), ASOS_SCHEMA)
 
 
 def load_runways(path: Path = RUNWAYS_PATH) -> pl.DataFrame:

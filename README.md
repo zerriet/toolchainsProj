@@ -19,3 +19,6 @@ changes ownership.
 ## How to run
 
 Check [pipeline.md](./PIPELINE.md) to find out more
+
+Modelling (scripts 04 to 07), results and figures, and how to reproduce them:
+[docs/modeling/MODELING_RESULTS.md](./docs/modeling/MODELING_RESULTS.md).
