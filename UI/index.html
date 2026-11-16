@@ -1,0 +1,1460 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PIT Departure Delays</title>
+<meta name="description" content="Team 17: predicting PIT departure delays two hours ahead. One scrolling page that prints to a single PDF.">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<!-- Written by scripts/10_export_dashboard.py; a plain script so the page also opens from file://. -->
+<script src="public/data/data.js"></script>
+<style>
+/* Colour roles from the validated palette (same as app/globals.css). Charts read
+   these tokens at render time, so light/dark and print swap in one place. */
+:root {
+  color-scheme: light;
+  --page: #f9f9f7;
+  --surface-1: #fcfcfb;
+  --text-primary: #0b0b0b;
+  --text-secondary: #52514e;
+  --muted: #898781;
+  --grid: #e1e0d9;
+  --axis: #c3c2b7;
+  --border: rgba(11, 11, 11, 0.1);
+  --wash: rgba(11, 11, 11, 0.04);
+  --series-1: #2a78d6; /* boosted trees */
+  --series-2: #eb6834; /* logistic regression */
+  --series-3: #1baf7a; /* LLM sizes take slots 3-7 in fixed order */
+  --series-4: #eda100;
+  --series-5: #e87ba4;
+  --series-6: #008300;
+  --series-7: #6250d6;
+  --ordinal-1: #86b6ef;
+  --ordinal-2: #2a78d6;
+  --ordinal-3: #104281;
+  --success-text: #006300;
+  --critical: #d03b3b;
+  --warning: #fab219;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #0d0d0d;
+    --surface-1: #1a1a19;
+    --text-primary: #f0efec;
+    --text-secondary: #c3c2b7;
+    --grid: #2c2c2a;
+    --axis: #383835;
+    --border: rgba(255, 255, 255, 0.1);
+    --wash: rgba(255, 255, 255, 0.05);
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+    --series-4: #c98500;
+    --series-5: #d55181;
+    --series-6: #008300;
+    --series-7: #9085e9;
+    --ordinal-1: #184f95;
+    --ordinal-2: #3987e5;
+    --ordinal-3: #9ec5f4;
+    --success-text: #0ca30c;
+  }
+}
+
+* { box-sizing: border-box; }
+html {
+  background: var(--page);
+  color: var(--text-primary);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  scroll-snap-type: y proximity;
+}
+body { margin: 0; background: var(--page); }
+select, button { font-family: inherit; }
+code { font-size: 0.9em; background: var(--wash); border-radius: 4px; padding: 0 4px; }
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* Each former page is one full-height slide; the page snaps between them. */
+section.slide {
+  min-height: 100vh;
+  scroll-snap-align: start;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 3rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  border-bottom: 1px solid var(--border);
+}
+.kicker { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+h1 { font-size: 2.25rem; margin: 0.25rem 0 0; line-height: 1.15; }
+h2.title { font-size: 1.5rem; margin: 0.25rem 0 0; }
+.lede { max-width: 48rem; margin: 0.5rem 0 0; color: var(--text-secondary); font-size: 0.95rem; line-height: 1.5; }
+
+.box { background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; }
+.grid { display: grid; gap: 0.75rem; }
+.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 760px) {
+  .cols-2, .cols-3 { grid-template-columns: minmax(0, 1fr); }
+  .cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  section.slide { padding: 2rem 1rem; }
+  h1 { font-size: 1.75rem; }
+}
+
+.tile .label { font-size: 0.75rem; color: var(--text-secondary); }
+.tile .value { font-size: 1.5rem; font-weight: 600; margin-top: 0.25rem; }
+.tile .hint { font-size: 0.75rem; color: var(--muted); margin-top: 0.25rem; }
+.tile .delta { font-size: 0.75rem; font-weight: 500; margin-top: 0.125rem; }
+
+.notice { background: var(--wash); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem 1rem; font-size: 0.875rem; }
+.notice.warning { border-color: var(--warning); }
+
+figure.card { margin: 0; display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+figure.card figcaption { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+figure.card h3 { font-size: 0.875rem; margin: 0; }
+figure.card .sub { font-size: 0.75rem; color: var(--text-secondary); margin: 0.125rem 0 0; }
+.chart { position: relative; width: 100%; }
+button.toggle, button.reset {
+  flex-shrink: 0; background: none; border: 1px solid var(--border); border-radius: 6px;
+  color: var(--text-secondary); font-size: 0.75rem; padding: 0.25rem 0.5rem; cursor: pointer;
+}
+button.reset { font-size: 0.875rem; padding: 0.375rem 0.75rem; }
+
+ul.legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; list-style: none; margin: 0; padding: 0; font-size: 0.75rem; color: var(--text-secondary); }
+ul.legend li { display: flex; align-items: center; gap: 0.375rem; }
+ul.legend .key { display: inline-block; width: 16px; height: 2px; border-radius: 2px; }
+ul.legend .key.ring { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--text-primary); }
+
+.table-wrap { overflow-x: auto; }
+.table-wrap.scroll { max-height: 28rem; overflow: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+th { font-weight: 500; color: var(--text-secondary); padding: 0.375rem 0.5rem; text-align: left; position: sticky; top: 0; background: var(--surface-1); }
+td { padding: 0.375rem 0.5rem; border-top: 1px solid var(--grid); font-variant-numeric: tabular-nums; }
+.num { text-align: right; }
+
+.controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; }
+.controls label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.75rem; color: var(--text-secondary); }
+.controls select { background: var(--surface-1); border: 1px solid var(--border); color: var(--text-primary); border-radius: 6px; padding: 0.375rem 0.5rem; font-size: 0.875rem; }
+.slice-note { font-size: 0.8rem; color: var(--text-secondary); }
+
+/* "What is the project" */
+.question { font-size: 1.15rem; line-height: 1.5; max-width: 56rem; margin: 0; border-left: 3px solid var(--series-1); padding-left: 1rem; }
+.timeline svg { width: 100%; height: auto; display: block; }
+.timeline text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+.why h3 { font-size: 0.95rem; margin: 0 0 0.375rem; padding-top: 0.5rem; border-top: 2px solid var(--series-1); display: inline-block; }
+.why p { font-size: 0.85rem; color: var(--text-secondary); margin: 0; line-height: 1.5; }
+.hero-number { font-size: 3.75rem; font-weight: 600; line-height: 1.1; }
+
+/* Considerations section */
+.consider { display: flex; gap: 0.875rem; }
+.consider .num { flex-shrink: 0; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--series-1); color: #fff; font-size: 0.85rem; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+.consider h3 { font-size: 0.95rem; margin: 0.15rem 0 0.375rem; }
+.consider p { font-size: 0.85rem; line-height: 1.5; margin: 0 0 0.375rem; }
+.consider .why-line { color: var(--text-secondary); }
+.consider.featured { border-color: var(--series-1); }
+.consider.featured > div:last-child { flex: 1; min-width: 0; }
+.options { margin: 0.5rem 0 0.75rem; }
+.option { border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem; }
+.option.chosen { border-color: var(--series-1); border-width: 2px; }
+.option h4 { font-size: 0.875rem; margin: 0.5rem 0 0.25rem; }
+.option p { font-size: 0.8rem; color: var(--text-secondary); }
+.chip { display: inline-block; font-size: 0.7rem; font-weight: 600; padding: 0.1rem 0.5rem; border-radius: 999px; border: 1px solid var(--border); color: var(--text-secondary); }
+.chip.chosen { background: var(--series-1); border-color: var(--series-1); color: #fff; }
+.chip.dropped { text-decoration: line-through; }
+.share-bar { display: flex; gap: 2px; height: 10px; margin-top: 0.5rem; }
+.share-bar span:first-child { border-radius: 3px 0 0 3px; }
+.share-bar span:last-child { border-radius: 0 3px 3px 0; }
+.share-labels { display: flex; justify-content: space-between; gap: 0.25rem; font-size: 0.7rem; color: var(--muted); margin-top: 0.25rem; }
+
+/* Print: light theme, one slide per page (landscape), no controls. */
+@page { size: landscape; margin: 10mm; }
+@media print {
+  html { scroll-snap-type: none; }
+  body { background: #fff; }
+  section.slide { min-height: 0; border: 0; padding: 0 0 1rem; break-before: page; max-width: none; gap: 1rem; }
+  .timeline svg { max-height: 300px; }
+  section.slide:first-of-type { break-before: auto; }
+  .box, figure.card, .notice, .timeline { break-inside: avoid; }
+  .table-wrap.scroll { max-height: none; overflow: visible; }
+  button.toggle, button.reset, .controls { display: none; }
+  canvas { max-width: 100% !important; height: auto !important; }
+  /* Keep the screen columns on paper, so charts keep their shape and pages stay full. */
+  .cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+"use strict";
+
+const D = window.DASHBOARD_DATA;
+
+// ---- Formatting (lib/format.ts) ----
+const isNum = (v) => typeof v === "number" && !Number.isNaN(v);
+const fixed = (v, d = 3) => (isNum(v) ? v.toFixed(d) : "—");
+const percent = (v, d = 1) => (isNum(v) ? `${(v * 100).toFixed(d)}%` : "—");
+const compact = (v) => new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(v);
+const count = (v) => new Intl.NumberFormat("en").format(v);
+const signed = (v, d = 3) => (isNum(v) ? `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(d)}` : "—");
+function monthLabel(value) {
+  const [year, month] = String(value).slice(0, 7).split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, 1)).toLocaleString("en", { month: "short", year: "2-digit", timeZone: "UTC" });
+}
+
+// ---- Models, tiers, colours (lib/models.ts) ----
+const TIERS = [
+  { key: "t1_schedule", label: "Schedule" },
+  { key: "t2_airport_today", label: "+ PIT today" },
+  { key: "t3_inbound", label: "+ Inbound aircraft" },
+  { key: "t4_weather", label: "+ Weather" },
+];
+const LEAKY = { key: "t4_LEAKY", label: "Leaky control" };
+const FAMILY = {
+  hgb: { label: "Boosted trees", color: "--series-1" },
+  lr: { label: "Logistic regression", color: "--series-2" },
+  baseline: { label: "Hour × carrier baseline", color: "--muted" },
+};
+const HEADLINE = "hgb__t4_weather";
+const HEADLINE_LR = "lr__t4_weather";
+const LEAKY_HGB = "hgb__t4_LEAKY";
+function family(model) {
+  if (model === "baseline") return "baseline";
+  if (model.startsWith("hgb")) return "hgb";
+  if (model.startsWith("lr")) return "lr";
+  return "llm";
+}
+function tierLabel(model) {
+  const key = model.split("__")[1];
+  if (key === LEAKY.key) return LEAKY.label;
+  return TIERS.find((t) => t.key === key)?.label ?? "";
+}
+function modelLabel(model) {
+  const f = family(model);
+  if (f === "baseline") return FAMILY.baseline.label;
+  if (f === "llm") return model;
+  return `${FAMILY[f].label}, ${tierLabel(model).replace(/^\+ /, "+")}`;
+}
+
+// ---- Metrics, same definitions as scikit-learn (lib/metrics.ts) ----
+function counts(y) {
+  let pos = 0;
+  for (let i = 0; i < y.length; i++) pos += y[i] === 1 ? 1 : 0;
+  return { pos, neg: y.length - pos };
+}
+const byScoreDesc = (p) => Array.from({ length: p.length }, (_, i) => i).sort((a, b) => p[b] - p[a]);
+function rocAuc(y, p) {
+  const { pos, neg } = counts(y);
+  if (pos === 0 || neg === 0) return null;
+  const order = Array.from({ length: p.length }, (_, i) => i).sort((a, b) => p[a] - p[b]);
+  let rankSumPos = 0;
+  for (let start = 0; start < order.length; ) {
+    let end = start;
+    while (end + 1 < order.length && p[order[end + 1]] === p[order[start]]) end++;
+    const averageRank = (start + end) / 2 + 1;
+    for (let k = start; k <= end; k++) if (y[order[k]] === 1) rankSumPos += averageRank;
+    start = end + 1;
+  }
+  return (rankSumPos - (pos * (pos + 1)) / 2) / (pos * neg);
+}
+function averagePrecision(y, p) {
+  const { pos } = counts(y);
+  if (pos === 0) return null;
+  const order = byScoreDesc(p);
+  let tp = 0, fp = 0, previousRecall = 0, ap = 0;
+  for (let start = 0; start < order.length; ) {
+    let end = start;
+    while (end + 1 < order.length && p[order[end + 1]] === p[order[start]]) end++;
+    for (let k = start; k <= end; k++) (y[order[k]] === 1 ? tp++ : fp++);
+    const recall = tp / pos;
+    ap += (recall - previousRecall) * (tp / (tp + fp));
+    previousRecall = recall;
+    start = end + 1;
+  }
+  return ap;
+}
+function brier(y, p) {
+  if (y.length === 0) return null;
+  let total = 0;
+  for (let i = 0; i < y.length; i++) total += (p[i] - y[i]) ** 2;
+  return total / y.length;
+}
+function logLoss(y, p) {
+  if (y.length === 0) return null;
+  // The project clips probabilities at 1e-12 (src/ml_model/metrics.py); the baseline predicts exact zeros.
+  const eps = 1e-12;
+  let total = 0;
+  for (let i = 0; i < y.length; i++) {
+    const q = Math.min(Math.max(p[i], eps), 1 - eps);
+    total -= y[i] === 1 ? Math.log(q) : Math.log(1 - q);
+  }
+  return total / y.length;
+}
+function rocCurve(y, p, maxPoints = 120) {
+  const { pos, neg } = counts(y);
+  if (pos === 0 || neg === 0) return [];
+  const order = byScoreDesc(p);
+  const points = [{ x: 0, y: 0 }];
+  let tp = 0, fp = 0;
+  for (let start = 0; start < order.length; ) {
+    let end = start;
+    while (end + 1 < order.length && p[order[end + 1]] === p[order[start]]) end++;
+    for (let k = start; k <= end; k++) (y[order[k]] === 1 ? tp++ : fp++);
+    points.push({ x: fp / neg, y: tp / pos });
+    start = end + 1;
+  }
+  if (points.length <= maxPoints) return points;
+  const step = (points.length - 1) / (maxPoints - 1);
+  return Array.from({ length: maxPoints }, (_, i) => points[Math.round(i * step)]);
+}
+function calibration(y, p, bins = 10) {
+  if (y.length === 0) return [];
+  const order = Array.from({ length: p.length }, (_, i) => i).sort((a, b) => p[a] - p[b]);
+  const size = Math.max(1, Math.floor(order.length / bins));
+  const result = [];
+  for (let start = 0; start < order.length; start += size) {
+    const slice = order.slice(start, start + size >= order.length - size / 2 ? order.length : start + size);
+    let sp = 0, sy = 0;
+    for (const i of slice) { sp += p[i]; sy += y[i]; }
+    result.push({ predicted: sp / slice.length, observed: sy / slice.length, n: slice.length });
+    if (start + slice.length >= order.length) break;
+  }
+  return result;
+}
+function allMetrics(y, p) {
+  const { pos } = counts(y);
+  return {
+    n: y.length,
+    posRate: y.length ? pos / y.length : null,
+    rocAuc: rocAuc(y, p),
+    prAuc: averagePrecision(y, p),
+    brier: brier(y, p),
+    logLoss: logLoss(y, p),
+  };
+}
+
+// ---- Round axis ticks: steps of 1, 2, 2.5 or 5 x 10^k (lib/scale.ts) ----
+function niceAxis(values, n = 5, include = []) {
+  const finite = [...values, ...include].filter((v) => typeof v === "number" && Number.isFinite(v));
+  let lo = finite.length ? Math.min(...finite) : 0;
+  let hi = finite.length ? Math.max(...finite) : 1;
+  if (lo === hi) { lo -= 0.5; hi += 0.5; }
+  const raw = (hi - lo) / Math.max(1, n - 1);
+  const power = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * power).find((s) => s >= raw) ?? 10 * power;
+  const start = Math.floor(lo / step + 1e-9) * step;
+  const end = Math.ceil(hi / step - 1e-9) * step;
+  const decimals = Math.max(0, -Math.floor(Math.log10(step) + 1e-9) + (step / power === 2.5 ? 1 : 0));
+  return { min: start, max: end, step, format: (v) => Number(v).toFixed(decimals) };
+}
+const unitAxis = { min: 0, max: 1, step: 0.2, format: (v) => Number(v).toFixed(1) };
+
+// ---- DOM helpers ----
+function h(tag, attrs, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs ?? {})) {
+    if (v == null || v === false) continue;
+    if (k === "style") node.style.cssText = v;
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v === true ? "" : v);
+  }
+  for (const child of children.flat()) {
+    if (child == null || child === false) continue;
+    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+  return node;
+}
+// Static markup written in this file, plus numbers formatted here (never raw data strings).
+function html(markup) {
+  const t = document.createElement("template");
+  t.innerHTML = markup.trim();
+  return t.content;
+}
+const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+function slide(id, kicker, title, lede, ...body) {
+  const number = Object.keys(SECTIONS).indexOf(id) + 1;
+  return h("section", { class: "slide", id },
+    h("header", null,
+      h("div", { class: "kicker" }, `${String(number).padStart(2, "0")} · ${kicker}`),
+      number === 1 ? h("h1", null, title) : h("h2", { class: "title" }, title),
+      lede && h("p", { class: "lede" }, lede)),
+    ...body);
+}
+function tile(label, value, { hint, delta } = {}) {
+  return h("div", { class: "box tile" },
+    h("div", { class: "label" }, label),
+    h("div", { class: "value" }, value),
+    delta && h("div", { class: "delta", style: `color: var(${delta.good ? "--success-text" : "--critical"})` },
+      `${delta.good ? "▲" : "▼"} ${delta.text}`),
+    hint && h("div", { class: "hint" }, hint));
+}
+function notice(content, warning = false) {
+  return h("div", { class: `notice${warning ? " warning" : ""}` }, warning ? "⚠ " : "", content);
+}
+function legend(items) {
+  return h("ul", { class: "legend" }, items.map((item) =>
+    h("li", null,
+      item.ring ? h("span", { class: "key ring" }) : h("span", { class: "key", style: `background: var(${item.color})` }),
+      item.label)));
+}
+function dataTable(columns, rows, scroll = false) {
+  return h("div", { class: `table-wrap${scroll ? " scroll" : ""}` },
+    h("table", null,
+      h("thead", null, h("tr", null, columns.map((c) => h("th", { class: c.numeric ? "num" : null }, c.label)))),
+      h("tbody", null, rows.map((row) =>
+        h("tr", null, columns.map((c) => h("td", { class: c.numeric ? "num" : null }, c.value(row))))))));
+}
+function selectControl(label, value, options, onChange) {
+  const select = h("select", { onchange: (e) => onChange(e.target.value) },
+    options.map((o) => h("option", { value: o.value, selected: o.value === value }, o.label)));
+  return h("label", null, label, select);
+}
+
+// ---- Charts (Chart.js); built after their card is in the page ----
+let pending = [];
+const live = [];
+
+/** A chart card with title, legend and a table-view twin. `config` gets resolved colours. */
+function card({ title, subtitle, legendItems, table, height = 300, config }) {
+  const chartBox = config && h("div", { class: "chart", style: `height: ${height}px` }, h("canvas"));
+  const tableBox = table && h("div", { style: config ? "display: none" : null }, table);
+  const legendBox = legendItems && legendItems.length > 1 && config ? legend(legendItems) : null;
+  let showingTable = !config;
+  const toggle = config && table && h("button", {
+    class: "toggle", type: "button",
+    onclick: () => {
+      showingTable = !showingTable;
+      chartBox.style.display = showingTable ? "none" : "";
+      tableBox.style.display = showingTable ? "" : "none";
+      if (legendBox) legendBox.style.display = showingTable ? "none" : "";
+      toggle.textContent = showingTable ? "Show chart" : "Show table";
+    },
+  }, "Show table");
+  if (config) pending.push({ canvas: chartBox.firstChild, config });
+  return h("figure", { class: "card box" },
+    h("figcaption", null, h("div", null, h("h3", null, title), subtitle && h("p", { class: "sub" }, subtitle)), toggle),
+    legendBox, chartBox, tableBox);
+}
+
+function flushCharts() {
+  for (const { canvas, config } of pending) live.push(new Chart(canvas, config()));
+  pending = [];
+}
+function destroyCharts(root) {
+  for (let i = live.length - 1; i >= 0; i--) {
+    if (!root || root.contains(live[i].canvas)) { live[i].destroy(); live.splice(i, 1); }
+  }
+}
+
+// Value labels on bars (end of each bar), in a text token.
+const valueLabels = {
+  id: "valueLabels",
+  afterDatasetsDraw(chart, _args, opts) {
+    if (!opts || !opts.format) return;
+    const { ctx } = chart;
+    const horizontal = chart.options.indexAxis === "y";
+    ctx.save();
+    ctx.fillStyle = token("--text-secondary");
+    ctx.font = "12px system-ui, -apple-system, sans-serif";
+    chart.getDatasetMeta(0).data.forEach((bar, i) => {
+      const value = chart.data.datasets[0].data[i];
+      if (value == null) return;
+      const text = opts.format(value);
+      if (horizontal) { ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(text, bar.x + 6, bar.y); }
+      else { ctx.textAlign = "center"; ctx.textBaseline = "bottom"; ctx.fillText(text, bar.x, Math.min(bar.y, bar.base) - 4); }
+    });
+    ctx.restore();
+  },
+};
+// Direct labels at the right end of each line, in a text token. Two labels that would
+// overlap are both dropped (the legend and tooltip carry them), never stacked.
+const endLabels = {
+  id: "endLabels",
+  afterDatasetsDraw(chart, _args, opts) {
+    if (!opts?.labels) return;
+    const ends = [];
+    chart.data.datasets.forEach((ds, i) => {
+      const meta = chart.getDatasetMeta(i);
+      for (let k = ds.data.length - 1; k >= 0; k--) {
+        const v = ds.data[k];
+        if (v != null && (typeof v !== "object" || v.y != null)) { ends.push({ text: opts.labels[i], x: meta.data[k].x, y: meta.data[k].y }); break; }
+      }
+    });
+    ends.sort((a, b) => a.y - b.y);
+    const clear = ends.filter((e, j) => !(j > 0 && e.y - ends[j - 1].y < 14) && !(j < ends.length - 1 && ends[j + 1].y - e.y < 14));
+    const { ctx } = chart;
+    ctx.save();
+    ctx.fillStyle = token("--text-secondary");
+    ctx.font = "12px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    for (const e of clear) if (e.text) ctx.fillText(e.text, e.x + 8, e.y);
+    ctx.restore();
+  },
+};
+// Vertical hairline at the hovered x on index-mode charts.
+const crosshair = {
+  id: "crosshair",
+  afterDatasetsDraw(chart) {
+    if (chart.options.interaction?.mode !== "index" || chart.config.type !== "line") return;
+    const active = chart.tooltip?.getActiveElements?.() ?? [];
+    if (!active.length) return;
+    const { ctx, chartArea } = chart;
+    const x = active[0].element.x;
+    ctx.save();
+    ctx.strokeStyle = token("--axis");
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, chartArea.top); ctx.lineTo(x, chartArea.bottom); ctx.stroke();
+    ctx.restore();
+  },
+};
+Chart.register(valueLabels, endLabels, crosshair);
+
+function axis(a, extra = {}) {
+  return {
+    min: a.min, max: a.max,
+    grid: { color: token("--grid"), drawTicks: false },
+    border: { color: token("--axis") },
+    ticks: { color: token("--muted"), font: { size: 12 }, stepSize: a.step, callback: (v) => a.format(v), padding: 6 },
+    ...extra,
+  };
+}
+function categoryAxis(extra = {}) {
+  return {
+    grid: { display: false },
+    border: { color: token("--axis") },
+    ticks: { color: token("--muted"), font: { size: 12 }, maxRotation: 0, autoSkip: true },
+    ...extra,
+  };
+}
+function title(text) {
+  return { display: true, text, color: token("--text-secondary"), font: { size: 12 } };
+}
+function baseOptions({ x, y, label = (v) => v, value = (v) => fixed(v), ends, extra = {} }) {
+  return {
+    layout: ends ? { padding: { right: 8 + Math.max(...ends.map((t) => t.length)) * 6.6 } } : undefined,
+    responsive: true, maintainAspectRatio: false, animation: false,
+    interaction: { mode: "index", intersect: false },
+    scales: { x, y },
+    plugins: {
+      endLabels: ends ? { labels: ends } : {},
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: token("--surface-1"), borderColor: token("--border"), borderWidth: 1,
+        titleColor: token("--text-secondary"), bodyColor: token("--text-primary"),
+        titleFont: { weight: "normal", size: 12 }, bodyFont: { size: 12 }, padding: 8, boxWidth: 12, boxHeight: 2,
+        callbacks: {
+          title: (items) => (items.length ? label(items[0].label) : ""),
+          label: (item) => `${value(item.parsed.y)}  ${item.dataset.label}`,
+        },
+      },
+    },
+    ...extra,
+  };
+}
+function line(label, data, color, { points = true, width = 2 } = {}) {
+  const c = token(color);
+  return {
+    label, data, borderColor: c, backgroundColor: c, borderWidth: width, tension: 0, spanGaps: true,
+    pointRadius: points ? 4 : 0, pointHoverRadius: points ? 5 : 3,
+    pointBorderColor: token("--surface-1"), pointBorderWidth: 2,
+  };
+}
+// A horizontal reference line drawn as a flat series without points.
+const reference = (label, value, n, color, width = 1.5) => line(label, Array(n).fill(value), color, { points: false, width });
+
+// =====================================================================
+// Part 1: what is the project
+// =====================================================================
+function renderIntro() {
+  const m = D.meta;
+  const summary = D.summary_binary;
+  const best = summary.find((r) => r.model === HEADLINE);
+  const tiers = [
+    ["1", "Schedule", "carrier, destination, hour, weekday, month, slot traffic"],
+    ["2", "PIT today", "how late departures have been today and in the last hour"],
+    ["3", "Inbound aircraft", "is the plane here yet: arrived, airborne, overdue"],
+    ["4", "Weather", "latest PIT report: wind, visibility, rain, snow, storms"],
+  ];
+  const tierRows = tiers.map(([n, name, detail], i) => {
+    const y = 34 + i * 50;
+    return `
+      <rect x="40" y="${y}" width="560" height="40" rx="6" fill="var(--surface-1)" stroke="var(--border)"/>
+      <rect x="40" y="${y}" width="4" height="40" rx="2" fill="var(--series-1)"/>
+      <circle cx="68" cy="${y + 20}" r="11" fill="var(--series-1)"/>
+      <text x="68" y="${y + 24}" text-anchor="middle" font-size="12" font-weight="600" fill="#fff">${n}</text>
+      <text x="90" y="${y + 25}" font-size="14" font-weight="600" fill="var(--text-primary)">${name}</text>
+      <text x="232" y="${y + 25}" font-size="12.5" fill="var(--text-secondary)">${detail}</text>`;
+  }).join("");
+
+  const svg = `
+  <svg viewBox="0 0 1000 330" role="img" aria-label="Timeline: information known up to two hours before departure is used to predict whether the flight leaves 15 or more minutes late">
+    <defs>
+      <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="var(--text-primary)"/>
+      </marker>
+    </defs>
+    <text x="40" y="20" font-size="12" letter-spacing="1" fill="var(--muted)">KNOWN AT PREDICTION TIME (FOUR CUMULATIVE TIERS)</text>
+    ${tierRows}
+
+    <rect x="630" y="34" width="330" height="190" rx="6" fill="var(--wash)" stroke="var(--axis)" stroke-dasharray="5 4"/>
+    <text x="795" y="20" text-anchor="middle" font-size="12" letter-spacing="1" fill="var(--muted)">NOT YET KNOWN</text>
+    <rect x="660" y="96" width="270" height="66" rx="8" fill="var(--surface-1)" stroke="var(--border)"/>
+    <text x="795" y="122" text-anchor="middle" font-size="13" fill="var(--text-secondary)">Using anything from here is leakage.</text>
+    <text x="795" y="142" text-anchor="middle" font-size="13" fill="var(--text-secondary)">A "leaky control" model measures the cost.</text>
+
+    <line x1="40" y1="265" x2="960" y2="265" stroke="var(--axis)" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="40" y="290" font-size="12" fill="var(--muted)">earlier that day</text>
+
+    <line x1="615" y1="26" x2="615" y2="265" stroke="var(--text-primary)" stroke-width="2" stroke-dasharray="5 4"/>
+    <circle cx="615" cy="265" r="6" fill="var(--text-primary)"/>
+    <text x="615" y="290" text-anchor="middle" font-size="13" font-weight="600" fill="var(--text-primary)">T − 2 h</text>
+    <text x="615" y="308" text-anchor="middle" font-size="12" fill="var(--text-secondary)">prediction made</text>
+
+    <circle cx="830" cy="265" r="6" fill="var(--series-1)"/>
+    <text x="830" y="290" text-anchor="middle" font-size="13" font-weight="600" fill="var(--text-primary)">T</text>
+    <text x="830" y="308" text-anchor="middle" font-size="12" fill="var(--text-secondary)">scheduled departure</text>
+    <rect x="830" y="250" width="60" height="10" fill="var(--critical)" opacity="0.8"/>
+    <text x="860" y="244" text-anchor="middle" font-size="12" font-weight="600" fill="var(--text-primary)">≥ 15 min = late</text>
+  </svg>`;
+
+  const why = [
+    ["Travelers", "Two hours out is when people decide when to leave for the airport, or whether a tight connection is at risk. A calibrated chance of delay, given early, is something they can act on."],
+    ["Airport and airline operations", "Gates, crews and connections are planned hours ahead. Knowing which departures are likely to slip lets staff act before the delay spreads."],
+    ["Which data is worth it", "Each tier costs effort to collect in real time. Adding tiers one at a time, with a strict cutoff, shows what each one honestly adds over the schedule alone."],
+  ];
+
+  return slide("intro", "What is the project", "Is your flight already late?",
+    null,
+    h("p", { class: "question" },
+      "Two hours before a scheduled departure from Pittsburgh (PIT), can we predict whether the flight leaves at least 15 minutes late, and how much do airport conditions, the inbound aircraft and the weather add to the schedule alone?"),
+    h("div", { class: "box timeline" }, html(svg)),
+    h("div", { class: "grid cols-3 why" }, why.map(([head, text]) =>
+      h("div", { class: "box" }, h("h3", null, head), h("p", null, text)))),
+    h("div", { class: "grid cols-3" },
+      tile("PIT departures that left 15+ min late", percent(m.late_rate), { hint: `${count(m.n_flights)} test flights, ${monthLabel(m.test_months[0])} to ${monthLabel(m.test_months[1])}` }),
+      tile("Models compared", "2 families × 4 tiers", { hint: "boosted trees and logistic regression, plus an hour × carrier baseline and local LLMs" }),
+      tile("Best honest ROC-AUC", fixed(best?.roc_auc), { hint: "boosted trees with all four tiers (details below)" })));
+}
+
+// =====================================================================
+// Part 3: headline result
+// =====================================================================
+
+function renderOverview() {
+  const m = D.meta;
+  const row = (model) => D.summary_binary.find((r) => r.model === model);
+  const best = row(HEADLINE), baseline = row("baseline"), leaky = row(LEAKY_HGB);
+
+  return slide("overview", "Overview", "Headline result",
+    "The best honest model against the simple baseline, on every test flight.",
+    h("div", { class: "box", style: "display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1.5rem; padding: 1.5rem" },
+      h("div", null,
+        h("div", { style: "font-size: 0.875rem; color: var(--text-secondary)" }, "ROC-AUC of the best honest model (boosted trees, all four tiers)"),
+        h("div", { class: "hero-number" }, fixed(best?.roc_auc))),
+      h("div", { style: "padding-bottom: 0.5rem; font-size: 0.875rem; color: var(--text-secondary)" },
+        `vs ${fixed(baseline?.roc_auc)} for the hour × carrier baseline. Gain `,
+        h("strong", { style: "color: var(--text-primary)" }, signed(best && baseline ? best.roc_auc - baseline.roc_auc : null)),
+        best?.d_roc_auc_lo != null ? ` (95% CI ${fixed(best.d_roc_auc_lo)} to ${fixed(best.d_roc_auc_hi)}, resampling whole days)` : "")),
+    h("div", { class: "grid cols-4" },
+      tile("Test flights", compact(m.n_flights), { hint: `${m.n_months} months, ${m.test_months[0]} to ${m.test_months[1]}` }),
+      tile("Departed 15+ min late", percent(m.late_rate), { hint: "share of test flights" }),
+      tile("Month-to-month spread", `± ${fixed(best?.roc_auc_fold_sd)}`, { hint: "SD of the headline model's monthly AUC" }),
+      tile("Leaky control", fixed(leaky?.roc_auc), { hint: `${signed(leaky && best ? leaky.roc_auc - best.roc_auc : null)} if the 2-hour cutoff were ignored` })),
+    m.n_months < 20 && notice(`This export covers ${m.n_months} test months. The team's reported results use 20 (2025-01 to 2026-08), so absolute numbers here can differ slightly.`));
+}
+
+// =====================================================================
+// Part 2: how we built it (pipeline and modelling flowchart, folds)
+// =====================================================================
+function svgNode(x, y, w, hgt, head, lines, dashed = false) {
+  const text = lines.map((l, i) => `<text x="${x + 12}" y="${y + 42 + i * 16}" font-size="11.5" fill="var(--text-secondary)">${l}</text>`).join("");
+  return `<rect x="${x}" y="${y}" width="${w}" height="${hgt}" rx="8" fill="var(--surface-1)" stroke="var(--axis)"${dashed ? ' stroke-dasharray="5 4"' : ""}/>
+    <text x="${x + 12}" y="${y + 23}" font-size="13" font-weight="600" fill="var(--text-primary)">${head}</text>${text}`;
+}
+const flowArrow = (x1, x2, y) => `<line x1="${x1}" y1="${y}" x2="${x2 - 3}" y2="${y}" stroke="var(--text-secondary)" stroke-width="1.5" marker-end="url(#flow-arrow)"/>`;
+function laneLabel(y, lines) {
+  return lines.map((l, i) => `<text x="0" y="${y + 20 + i * 15}" font-size="${i === 0 ? 12 : 11}" ${i === 0 ? 'font-weight="600" fill="var(--text-primary)"' : 'fill="var(--muted)"'}>${l}</text>`).join("");
+}
+
+function flowchart() {
+  const m = D.meta;
+  const steps = D.pipeline?.steps ?? [];
+  const rows = (name) => steps.find((s) => s.step === name)?.rows;
+  const candidates = D.selection?.candidates ?? [];
+  const selMonths = candidates[0]?.months;
+  const A = [125, 350, 575, 800].map((x) => ({ x, w: 200 }));
+  const B = [125, 304, 483, 662, 841].map((x) => ({ x, w: 159 }));
+  const C = [125, 422, 719].map((x) => ({ x, w: 281 }));
+  const svg = `
+  <svg viewBox="0 0 1000 345" role="img" aria-label="Flowchart: download, validate, build features at the cutoff, one table; then monthly folds, selection on 2024, fit models, score test months, analyse; extensions: three classes, LLM, this page">
+    <defs>
+      <marker id="flow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M0,0 L10,5 L0,10 z" fill="var(--text-secondary)"/>
+      </marker>
+    </defs>
+    ${laneLabel(10, ["1 · Data", "pipeline", "scripts 01–02"])}
+    ${svgNode(A[0].x, 10, 200, 90, "Download", [`BTS flights: ${rows("BTS monthly files") ?? "monthly"} monthly files`, `${rows("BTS nationwide rows") ? count(rows("BTS nationwide rows")) : "all"} rows nationwide`, "PIT weather (IEM), runways"])}
+    ${svgNode(A[1].x, 10, 200, 90, "Validate and clean", ["schema checks on every row", "conflicting weather reports", "quarantined, never guessed"])}
+    ${svgNode(A[2].x, 10, 200, 90, "Features at T − 2 h", ["4 cumulative tiers, plus a", "deliberately leaky control", "10-minute publication lag"])}
+    ${svgNode(A[3].x, 10, 200, 90, "One table", [`${rows("Rows written") ? count(rows("Rows written")) : ""} PIT departures`, "time-sorted, not split", "manifest: commit + hashes"])}
+    ${flowArrow(325, 350, 55)}${flowArrow(550, 575, 55)}${flowArrow(775, 800, 55)}
+    <path d="M900,100 V120 H204.5 V137" fill="none" stroke="var(--text-secondary)" stroke-width="1.5" marker-end="url(#flow-arrow)"/>
+
+    ${laneLabel(140, ["2 · Modelling", "scripts 04–07"])}
+    ${svgNode(B[0].x, 140, 159, 90, "Monthly folds", ["expanding window;", "train only on labels", "known before the month"])}
+    ${svgNode(B[1].x, 140, 159, 90, "Select on 2024", [`${selMonths ?? 12} months, log loss`, `${candidates.length || ""} candidate settings`, "test months untouched"])}
+    ${svgNode(B[2].x, 140, 159, 90, "Fit models", ["baseline · logistic reg.", "boosted trees (+ MLP)", "× 4 tiers + leaky"])}
+    ${svgNode(B[3].x, 140, 159, 90, "Score test months", [`${m.test_months[0]} → ${m.test_months[1]}`, `${m.n_months} months`, `${count(m.n_flights)} flights`])}
+    ${svgNode(B[4].x, 140, 159, 90, "Analyse", ["day-level bootstrap", "permutation importance", "errors by group"])}
+    ${flowArrow(284, 304, 185)}${flowArrow(463, 483, 185)}${flowArrow(642, 662, 185)}${flowArrow(821, 841, 185)}
+
+    ${laneLabel(270, ["3 · Extensions", "scripts 05, 08–10"])}
+    ${svgNode(C[0].x, 270, 281, 66, "Three-class target", ["under 15 / 15–59 / 60+ min, same tiers"], true)}
+    ${svgNode(C[1].x, 270, 281, 66, "LLM in-context learning", ["local Gemma 4, 0–256 example flights"], true)}
+    ${svgNode(C[2].x, 270, 281, 66, "This page", ["export; metrics recomputed in the browser"], true)}
+  </svg>`;
+  return h("div", { class: "box timeline" }, html(svg));
+}
+
+// Rolling-origin folds: each row trains on every earlier month and predicts one month.
+function foldDiagram() {
+  const settings = D.pipeline?.manifest?.settings;
+  const first = settings?.start ?? "2023-01";
+  const last = D.meta.test_months[1];
+  const months = [];
+  for (let [y, mo] = first.split("-").map(Number); `${y}-${String(mo).padStart(2, "0")}` <= last; mo === 12 ? (y++, mo = 1) : mo++) {
+    months.push(`${y}-${String(mo).padStart(2, "0")}`);
+  }
+  const x0 = 170, x1 = 990, cell = (x1 - x0) / months.length;
+  const xOf = (i) => x0 + i * cell;
+  const idx = (m) => months.indexOf(m);
+  const testFirst = idx(D.meta.test_months[0]);
+  const selFirst = idx("2024-01"), selLast = idx("2024-12");
+  const folds = [
+    ["Selection fold", "2024-03"],
+    ["Test fold", D.meta.test_months[0]],
+    ["Test fold", last],
+  ].filter(([, mo]) => idx(mo) > 0);
+  const band = (a, b, label) => `<rect x="${xOf(a)}" y="18" width="${xOf(b + 1) - xOf(a)}" height="${30 + folds.length * 34}" fill="var(--wash)" stroke="var(--border)"/>
+    <text x="${(xOf(a) + xOf(b + 1)) / 2}" y="12" text-anchor="middle" font-size="12" fill="var(--text-secondary)">${label}</text>`;
+  const bars = folds.map(([label, mo], r) => {
+    const y = 34 + r * 34, t = idx(mo);
+    return `<text x="0" y="${y + 13}" font-size="12" fill="var(--text-primary)">${label}, ${monthLabel(mo)}</text>
+      <rect x="${xOf(0)}" y="${y}" width="${xOf(t) - xOf(0) - 2}" height="18" rx="3" fill="var(--muted)" opacity="0.55"/>
+      <rect x="${xOf(t)}" y="${y}" width="${Math.max(cell, 3)}" height="18" rx="3" fill="var(--series-1)"/>`;
+  }).join("");
+  const years = months.map((mo, i) => (mo.endsWith("-01") ? `<line x1="${xOf(i)}" y1="${48 + folds.length * 34}" x2="${xOf(i)}" y2="${54 + folds.length * 34}" stroke="var(--axis)"/><text x="${xOf(i) + 3}" y="${68 + folds.length * 34}" font-size="12" fill="var(--muted)">${mo.slice(0, 4)}</text>` : "")).join("");
+  const height = 76 + folds.length * 34;
+  const svg = `<svg viewBox="0 0 1000 ${height}" role="img" aria-label="Rolling-origin folds: each fold trains on all earlier months and predicts one month; 2024 folds choose settings, 2025-2026 folds are the test">
+    ${selFirst >= 0 ? band(selFirst, selLast, "2024: choose settings") : ""}
+    ${testFirst >= 0 ? band(testFirst, months.length - 1, `${monthLabel(D.meta.test_months[0])} – ${monthLabel(last)}: test, ${D.meta.n_months} folds`) : ""}
+    ${bars}${years}
+  </svg>`;
+  return h("figure", { class: "card box" },
+    h("figcaption", null, h("div", null,
+      h("h3", null, "Rolling monthly folds, never a shuffled split"),
+      h("p", { class: "sub" }, "Each fold trains on every earlier month whose labels were already known, then predicts one month. Three of the folds are drawn."))),
+    legend([{ label: "Training months", color: "--muted" }, { label: "Month predicted", color: "--series-1" }]),
+    h("div", { class: "timeline" }, html(svg)));
+}
+
+const FUNNEL = [
+  ["BTS rows touching target airports, after validation", "Flights touching PIT"],
+  ["Scheduled departures from target airports", "Scheduled PIT departures"],
+  ["Operated departures (targets, diverted included)", "Operated departures"],
+  ["  targets with an inbound leg", "…with an inbound aircraft"],
+  ["  targets with a usable weather report", "…with a weather report"],
+];
+
+function renderMethod() {
+  const m = D.meta;
+  const steps = D.pipeline?.steps ?? [];
+  const funnel = FUNNEL.flatMap(([step, label]) => {
+    const found = steps.find((s) => s.step === step);
+    return found ? [{ label, rows: found.rows }] : [];
+  });
+  const nationwide = steps.find((s) => s.step === "BTS nationwide rows")?.rows;
+  const manifest = D.pipeline?.manifest;
+  const settings = manifest?.settings;
+
+  return slide("method", "How we built it", "From public flight records to an honest forecast",
+    "Two stages. The data pipeline turns public flight and weather records into one table of PIT departures, with every feature cut at two hours before departure. The modelling stage trains and scores models month by month, in time order.",
+    flowchart(),
+    foldDiagram(),
+    funnel.length > 0 && card({
+      title: "Flights at each pipeline step",
+      subtitle: `From ${nationwide ? count(nationwide) : "all"} nationwide BTS records. Cancelled flights count as traffic but are not prediction targets; diverted flights are.`,
+      height: funnel.length * 44 + 20,
+      table: dataTable([
+        { label: "Step", value: (s) => s.step.trim() },
+        { label: "Rows", value: (s) => count(s.rows), numeric: true },
+        { label: "Note", value: (s) => s.note },
+      ], steps, true),
+      config: () => ({
+        type: "bar",
+        data: { labels: funnel.map((f) => f.label), datasets: [{ label: "Rows", data: funnel.map((f) => f.rows), backgroundColor: token("--series-1"), borderRadius: 4, maxBarThickness: 24 }] },
+        options: {
+          ...baseOptions({
+            x: { display: false, min: 0, max: Math.max(...funnel.map((f) => f.rows)) * 1.15 },
+            y: categoryAxis({ border: { display: false } }),
+            value: count,
+          }),
+          indexAxis: "y",
+          interaction: { mode: "nearest", axis: "y", intersect: false },
+          plugins: { ...baseOptions({}).plugins, valueLabels: { format: count },
+            tooltip: { ...baseOptions({}).plugins.tooltip, callbacks: { label: (item) => `${count(item.parsed.x)}  Rows` } } },
+        },
+      }),
+    }),
+    h("p", { class: "slice-note" },
+      settings ? `Prediction made ${settings.prediction_horizon_minutes} min before departure; data months ${settings.start} to ${settings.end}. ` : "",
+      `Exported ${new Date(m.generated_utc).toLocaleString()} from code commit `, h("code", null, m.commit.slice(0, 10)),
+      manifest ? `; feature table built ${new Date(manifest.created_utc).toLocaleString()}.` : "."),
+  );
+}
+
+// =====================================================================
+// Part 2: key considerations
+// =====================================================================
+function renderConsiderations() {
+  const get = (model) => D.summary_binary.find((r) => r.model === model);
+  const best = get(HEADLINE), leaky = get(LEAKY_HGB);
+  const multi = D.summary_multiclass;
+  const mBest = multi?.find((r) => r.model === HEADLINE);
+  const monthly = D.fold_metrics_binary.filter((r) => r.model === HEADLINE).map((r) => r.roc_auc);
+  const settings = D.pipeline?.manifest?.settings;
+  const ranked = (D.selection?.candidates ?? []).filter((c) => c.model === "hgb").sort((a, b) => a.log_loss - b.log_loss);
+  const tie = ranked.length >= 10 ? fixed(ranked[9].log_loss - ranked[0].log_loss, 4) : null;
+  const shares = mBest
+    ? [["Under 15 min", mBest["share_under 15"], "--ordinal-1"], ["15–59 min", mBest["share_15-59"], "--ordinal-2"], ["60+ min", mBest["share_60+"], "--ordinal-3"]]
+    : null;
+
+  const option = (status, kind, head, body, extra) => h("div", { class: `option ${kind}` },
+    h("span", { class: `chip ${kind}` }, status), h("h4", null, head), h("p", null, body), extra);
+
+  const featured = h("div", { class: "box consider featured" },
+    h("div", { class: "num" }, "1"),
+    h("div", null,
+      h("h3", null, "Classification, not regression"),
+      h("p", { class: "why-line" }, "What should the model predict: the delay in minutes, late or not, or a few delay bands?"),
+      h("div", { class: "grid cols-3 options" },
+        option("Dropped", "dropped", "Regression on minutes",
+          "Tried first. It barely beat always predicting the median delay: most flights leave on time, and a few are very late."),
+        option("Chosen", "chosen", "Binary: 15+ min late",
+          `The standard BTS on-time definition (DepDel15). Gives a probability people can act on. Best ROC-AUC ${fixed(best?.roc_auc)}.`),
+        option("Also tested", "tested", "Three classes",
+          mBest
+            ? `Under 15 / 15–59 / 60+ min. Same ranking for 15+ (AUC ${fixed(mBest.roc_auc_late15)}), and it adds a 60+ estimate: AUC ${fixed(mBest["roc_auc_60+"])}, PR-AUC ${fixed(mBest["pr_auc_60+"])} against a ${percent(mBest["share_60+"])} base rate.`
+            : "Under 15 / 15–59 / 60+ min. Run scripts/05_evaluate.py --task multiclass to show its results.",
+          shares && h("div", null,
+            h("div", { class: "share-bar" }, shares.map(([, v, c]) => h("span", { style: `width: ${v * 100}%; background: var(${c})` }))),
+            h("div", { class: "share-labels" }, shares.map(([label, v]) => h("span", null, `${label} ${percent(v)}`)))))),
+      h("p", { class: "why-line" }, "Result: binary is the headline. The three-class model loses nothing on the binary question (its P(15+) has correlation 0.995 with the binary model's) and is kept as an extension.")));
+
+  const items = [
+    ["No peeking past the cutoff",
+      `Features use only what was public at T − 2 h: events count ${settings?.realtime_lag_minutes_assumed ?? 10} min after they happen, and weather reports may be at most ${settings?.weather_max_age_minutes_assumed ?? 180} min old.`,
+      `A deliberately leaky control model shows what a leak would do: ROC-AUC ${fixed(leaky?.roc_auc)} instead of ${fixed(best?.roc_auc)}.`],
+    ["Time order, not a shuffled split",
+      "Rolling monthly folds with an expanding window. A training row counts only if its label was known before the first cutoff of the test month.",
+      `A shuffled split puts later days into training. Monthly AUC ranged from ${fixed(Math.min(...monthly))} to ${fixed(Math.max(...monthly))}, so one test period would not be enough.`],
+    ["Who is a prediction target",
+      "Operated PIT departures, diverted flights included. Cancelled flights still count as airport traffic, but are not targets.",
+      "Cancelled inbound legs show as \"overdue\" at the cutoff, and a tail-swap filter that used actual times became a flag: both would otherwise leak the outcome."],
+    ["Choosing settings without the test set",
+      `Settings chosen on 2024 only, by mean monthly log loss. The grid was widened when the best setting sat on its edge.`,
+      tie ? `The ten best tree settings lie within ${tie} of each other, so the choice barely matters. Disclosure: the test months were scored after both rounds.` : "Disclosure: the test months were scored after both selection rounds."],
+    ["A baseline to beat, and two model families",
+      "An hour × carrier baseline sets the bar. Logistic regression (linear) and boosted trees (nonlinear) each use the same four tiers.",
+      "A small neural network checked why trees win: nonlinearity is the gain (+0.031 AUC over LR), and trees still edge it by 0.005."],
+    ["Preprocessing inside each fold",
+      "The stored table has no scaling, imputation or missing indicators. They are fitted on each fold's training rows only.",
+      "Otherwise statistics from the test months would shape the training data."],
+    ["Honest uncertainty",
+      "Flights on the same day are not independent (one storm delays many), so confidence intervals resample whole days.",
+      "We also report the month-to-month spread, not just one pooled number."],
+    ["Scope: PIT departures only",
+      "One airport keeps the inbound and weather features specific and checkable.",
+      "Training on all airports was tried and gave the same AUC (0.827 vs 0.824)."],
+  ];
+  return slide("considerations", "Key considerations", "Decisions that shaped the results",
+    "The choices that matter most for whether the numbers can be trusted, what we tried, and why we settled where we did.",
+    featured,
+    h("div", { class: "grid cols-2" }, items.map(([head, what, why], i) =>
+      h("div", { class: "box consider" },
+        h("div", { class: "num" }, String(i + 2)),
+        h("div", null, h("h3", null, head), h("p", null, what), h("p", { class: "why-line" }, why))))));
+}
+
+// =====================================================================
+// Part 3: tiers
+// =====================================================================
+const TIER_METRICS = [
+  { value: "roc_auc", label: "ROC-AUC (ranking)" },
+  { value: "pr_auc", label: "PR-AUC (finding late flights)" },
+  { value: "brier", label: "Brier score (lower is better)" },
+  { value: "log_loss", label: "Log loss (lower is better)" },
+];
+const state = { tierMetric: "roc_auc", timeMetric: "roc_auc", minLeaf: "200", explore: null };
+
+function renderTiers() {
+  const metric = state.tierMetric;
+  const rows = D.summary_binary;
+  const get = (model) => rows.find((r) => r.model === model);
+  const baseline = get("baseline");
+  const tierRows = TIERS.map((t) => ({ tier: t.label, hgb: get(`hgb__${t.key}`)?.[metric] ?? null, lr: get(`lr__${t.key}`)?.[metric] ?? null }));
+  const gains = TIERS.map((t, i) => {
+    const current = get(`hgb__${t.key}`)?.roc_auc ?? 0;
+    const previous = i === 0 ? baseline?.roc_auc ?? 0 : get(`hgb__${TIERS[i - 1].key}`)?.roc_auc ?? 0;
+    return { tier: t.label, gain: current - previous };
+  });
+  const morning = TIERS.map((t) => ({ tier: t.label, before: get(`hgb__${t.key}`)?.roc_auc_before_9am ?? null, after: get(`hgb__${t.key}`)?.roc_auc_after_9am ?? null }));
+  const info = TIER_METRICS.find((m) => m.value === metric);
+  const mainAxis = niceAxis([...tierRows.flatMap((r) => [r.hgb, r.lr]), baseline?.[metric]]);
+  const gainAxis = niceAxis(gains.map((g) => g.gain), 5, [0]);
+  const morningAxis = niceAxis(morning.flatMap((r) => [r.before, r.after]));
+  const leakyGap = (f) => (get(`${f}__${LEAKY.key}`)?.roc_auc ?? NaN) - (get(`${f}__t4_weather`)?.roc_auc ?? NaN);
+  const labels = TIERS.map((t) => t.label);
+  const padded = (extra = {}) => categoryAxis({ offset: true, ...extra });
+
+  return slide("tiers", "Tiers", "What each kind of information adds",
+    "Models are fitted on cumulative tiers: the schedule alone, then what has happened at PIT today, then the inbound aircraft, then the weather. Every feature is cut at two hours before departure.",
+    h("div", { class: "controls" }, selectControl("Metric", metric, TIER_METRICS, (v) => { state.tierMetric = v; rerender("tiers"); })),
+    card({
+      title: `${info.label} by tier`,
+      subtitle: `The grey line is the hour × carrier baseline (${fixed(baseline?.[metric])}).`,
+      legendItems: [FAMILY.hgb, FAMILY.lr, FAMILY.baseline],
+      table: dataTable([
+        { label: "Tier", value: (r) => r.tier },
+        { label: FAMILY.hgb.label, value: (r) => fixed(r.hgb), numeric: true },
+        { label: FAMILY.lr.label, value: (r) => fixed(r.lr), numeric: true },
+        { label: "Baseline", value: () => fixed(baseline?.[metric]), numeric: true },
+      ], tierRows),
+      config: () => ({
+        type: "line",
+        data: { labels, datasets: [
+          line(FAMILY.hgb.label, tierRows.map((r) => r.hgb), FAMILY.hgb.color),
+          line(FAMILY.lr.label, tierRows.map((r) => r.lr), FAMILY.lr.color),
+          reference(FAMILY.baseline.label, baseline?.[metric], labels.length, FAMILY.baseline.color),
+        ] },
+        options: baseOptions({ x: padded(), y: axis(mainAxis), ends: ["Boosted trees", "Logistic regression", "Baseline"] }),
+      }),
+    }),
+    h("div", { class: "grid cols-2" },
+      card({
+        title: "ROC-AUC gained by adding each tier (boosted trees)",
+        subtitle: "The first bar is the gain over the baseline; each next bar is the gain over the tier before.",
+        height: 260,
+        table: dataTable([
+          { label: "Tier added", value: (r) => r.tier },
+          { label: "ROC-AUC gain", value: (r) => signed(r.gain), numeric: true },
+        ], gains),
+        config: () => ({
+          type: "bar",
+          data: { labels, datasets: [{ label: "ROC-AUC gain", data: gains.map((g) => g.gain), backgroundColor: token("--series-1"), borderRadius: 4, maxBarThickness: 24 }] },
+          options: { ...baseOptions({ x: categoryAxis(), y: axis(gainAxis), value: (v) => signed(v) }),
+            layout: { padding: { top: 20 } },
+            plugins: { ...baseOptions({ value: (v) => signed(v) }).plugins, valueLabels: { format: (v) => signed(v) } } },
+        }),
+      }),
+      card({
+        title: "Morning flights are harder (boosted trees, ROC-AUC)",
+        subtitle: "AUC within each subset. Before 09:00 little has happened at PIT yet and many aircraft have no inbound leg.",
+        height: 260,
+        legendItems: [{ label: "09:00 and later", color: "--ordinal-3" }, { label: "Before 09:00", color: "--ordinal-1" }],
+        table: dataTable([
+          { label: "Tier", value: (r) => r.tier },
+          { label: "Before 09:00", value: (r) => fixed(r.before), numeric: true },
+          { label: "09:00 and later", value: (r) => fixed(r.after), numeric: true },
+        ], morning),
+        config: () => ({
+          type: "line",
+          data: { labels, datasets: [
+            line("09:00 and later", morning.map((r) => r.after), "--ordinal-3"),
+            line("Before 09:00", morning.map((r) => r.before), "--ordinal-1"),
+          ] },
+          options: baseOptions({ x: padded(), y: axis(morningAxis), ends: ["09:00 and later", "Before 09:00"] }),
+        }),
+      })),
+    h("div", { class: "grid cols-2" },
+      tile("Leaky control vs honest model, boosted trees", signed(leakyGap("hgb")), { hint: "ROC-AUC a model would gain by (illegally) using information from after the cutoff" }),
+      tile("Leaky control vs honest model, logistic regression", signed(leakyGap("lr")), { hint: "Same comparison; the size of the leak these timing rules prevent" })),
+    card({
+      title: "All models on the test months",
+      subtitle: "CI = 95% interval of the ROC-AUC gain over the baseline, resampling whole days.",
+      table: dataTable([
+        { label: "Model", value: (r) => modelLabel(r.model) },
+        { label: "ROC-AUC", value: (r) => fixed(r.roc_auc), numeric: true },
+        { label: "PR-AUC", value: (r) => fixed(r.pr_auc), numeric: true },
+        { label: "Brier", value: (r) => fixed(r.brier), numeric: true },
+        { label: "Log loss", value: (r) => fixed(r.log_loss), numeric: true },
+        { label: "Monthly SD", value: (r) => fixed(r.roc_auc_fold_sd), numeric: true },
+        { label: "Gain CI", value: (r) => (r.d_roc_auc_lo == null ? "" : `${fixed(r.d_roc_auc_lo)} to ${fixed(r.d_roc_auc_hi)}`), numeric: true },
+      ], rows),
+    }));
+}
+
+// =====================================================================
+// Part 3: over time
+// =====================================================================
+const TIME_METRICS = [
+  { value: "roc_auc", label: "ROC-AUC" },
+  { value: "pr_auc", label: "PR-AUC" },
+  { value: "brier", label: "Brier score (lower is better)" },
+  { value: "log_loss", label: "Log loss (lower is better)" },
+];
+const TIME_SERIES = [
+  { key: HEADLINE, name: `${FAMILY.hgb.label}, all tiers`, color: FAMILY.hgb.color },
+  { key: HEADLINE_LR, name: `${FAMILY.lr.label}, all tiers`, color: FAMILY.lr.color },
+  { key: "baseline", name: FAMILY.baseline.label, color: FAMILY.baseline.color },
+];
+
+function renderOverTime() {
+  const metric = state.timeMetric;
+  const folds = D.fold_metrics_binary;
+  const months = [...new Set(folds.map((r) => r.test_month))].sort();
+  const rows = months.map((month) => {
+    const entry = { month };
+    for (const s of TIME_SERIES) entry[s.key] = folds.find((r) => r.test_month === month && r.model === s.key)?.[metric] ?? null;
+    const base = folds.find((r) => r.test_month === month && r.model === "baseline");
+    entry.late = base?.pos_rate ?? null;
+    entry.n = base?.n ?? null;
+    return entry;
+  });
+  const label = TIME_METRICS.find((m) => m.value === metric).label;
+  const yAxis = niceAxis(rows.flatMap((r) => TIME_SERIES.map((s) => r[s.key])));
+  const lateAxis = niceAxis(rows.map((r) => r.late), 5, [0]);
+  const labels = months.map(monthLabel);
+
+  return slide("over-time", "Over time", "Month by month",
+    "Each test month is predicted by models trained on every earlier month whose labels were already known (rolling origin, expanding window). The spread across months is the honest error bar.",
+    h("div", { class: "controls" }, selectControl("Metric", metric, TIME_METRICS, (v) => { state.timeMetric = v; rerender("over-time"); })),
+    card({
+      title: `${label} per test month`,
+      height: 320,
+      legendItems: TIME_SERIES.map((s) => ({ label: s.name, color: s.color })),
+      table: dataTable([
+        { label: "Month", value: (r) => monthLabel(r.month) },
+        ...TIME_SERIES.map((s) => ({ label: s.name, value: (r) => fixed(r[s.key]), numeric: true })),
+      ], rows),
+      config: () => ({
+        type: "line",
+        data: { labels, datasets: TIME_SERIES.map((s) => line(s.name, rows.map((r) => r[s.key]), s.color, { points: false })) },
+        options: baseOptions({ x: categoryAxis({ offset: true }), y: axis(yAxis), ends: ["Boosted trees", "Logistic regression", "Baseline"] }),
+      }),
+    }),
+    card({
+      title: "Share of test flights departing 15+ minutes late",
+      subtitle: "Context for the chart above: summer storms and holiday peaks raise the late share.",
+      height: 220,
+      table: dataTable([
+        { label: "Month", value: (r) => monthLabel(r.month) },
+        { label: "Flights", value: (r) => count(r.n), numeric: true },
+        { label: "Late share", value: (r) => percent(r.late), numeric: true },
+      ], rows),
+      config: () => ({
+        type: "bar",
+        data: { labels, datasets: [{ label: "Late share", data: rows.map((r) => r.late), backgroundColor: token("--series-1"), borderRadius: 4, maxBarThickness: 24 }] },
+        options: baseOptions({ x: categoryAxis(), y: axis({ ...lateAxis, format: (v) => percent(v, 0) }), value: (v) => percent(v) }),
+      }),
+    }));
+}
+
+// =====================================================================
+// Part 3: explore, every metric recomputed for the chosen slice
+// =====================================================================
+const COMPARED = TIME_SERIES;
+const HOUR_BANDS = [
+  { value: "all", label: "All day" },
+  { value: "early", label: "Before 09:00" },
+  { value: "late_morning", label: "09:00–11:59" },
+  { value: "afternoon", label: "12:00–16:59" },
+  { value: "evening", label: "17:00 and later" },
+];
+const INBOUND = [
+  { value: "all", label: "Any" },
+  { value: "arrived", label: "Arrived" },
+  { value: "airborne", label: "Airborne (left its origin)" },
+  { value: "overdue", label: "Overdue" },
+  { value: "not_due", label: "Not due yet" },
+  { value: "none", label: "No inbound aircraft" },
+];
+const WEATHER = [{ value: "all", label: "Any" }, { value: "bad", label: "Rain, snow, storm or fog" }, { value: "clear", label: "None of those" }];
+const FIRST = [{ value: "all", label: "Any" }, { value: "yes", label: "Yes" }, { value: "no", label: "No" }];
+const MIN_FLIGHTS = 200;
+
+function inBand(hour, band) {
+  if (band === "early") return hour < 9;
+  if (band === "late_morning") return hour >= 9 && hour < 12;
+  if (band === "afternoon") return hour >= 12 && hour < 17;
+  if (band === "evening") return hour >= 17;
+  return true;
+}
+
+const F = D?.flights_binary ?? { date: [], carrier: [], y: [] };
+const flightMonths = F.date.map((d) => d.slice(0, 7));
+const monthOptions = [...new Set(flightMonths)].sort().map((m) => ({ value: m, label: monthLabel(m) }));
+const carrierOptions = (() => {
+  const tally = new Map();
+  for (const c of F.carrier) tally.set(c, (tally.get(c) ?? 0) + 1);
+  return [...tally.entries()].sort((a, b) => b[1] - a[1]).map(([c, n]) => ({ value: c, label: `${c} (${count(n)})` }));
+})();
+const defaultFilters = () => ({
+  from: monthOptions[0]?.value, to: monthOptions[monthOptions.length - 1]?.value,
+  carrier: "all", band: "all", inbound: "all", weather: "all", first: "all",
+});
+state.explore = defaultFilters();
+
+function sliceFlights(f) {
+  const index = [];
+  for (let i = 0; i < F.y.length; i++) {
+    if (flightMonths[i] < f.from || flightMonths[i] > f.to) continue;
+    if (f.carrier !== "all" && F.carrier[i] !== f.carrier) continue;
+    if (!inBand(F.hour[i], f.band)) continue;
+    if (f.inbound !== "all" && F.inbound[i] !== f.inbound) continue;
+    if (f.weather !== "all" && F.bad_weather[i] !== (f.weather === "bad" ? 1 : 0)) continue;
+    if (f.first !== "all" && F.first_flight[i] !== (f.first === "yes" ? 1 : 0)) continue;
+    index.push(i);
+  }
+  const y = index.map((i) => F.y[i]);
+  const metrics = {}, probs = {};
+  for (const [model, p] of Object.entries(F.p)) {
+    probs[model] = index.map((i) => p[i]);
+    metrics[model] = allMetrics(y, probs[model]);
+  }
+  return { index, y, metrics, probs };
+}
+
+function describeSlice(f) {
+  const parts = [];
+  const isAll = f.from === monthOptions[0].value && f.to === monthOptions[monthOptions.length - 1].value;
+  parts.push(isAll ? "all test months" : `${monthLabel(f.from)} to ${monthLabel(f.to)}`);
+  if (f.carrier !== "all") parts.push(`carrier ${f.carrier}`);
+  if (f.band !== "all") parts.push(HOUR_BANDS.find((b) => b.value === f.band).label);
+  if (f.inbound !== "all") parts.push(`inbound: ${INBOUND.find((b) => b.value === f.inbound).label}`);
+  if (f.weather !== "all") parts.push(`weather: ${WEATHER.find((b) => b.value === f.weather).label}`);
+  if (f.first !== "all") parts.push(f.first === "yes" ? "first flight of the day" : "not the first flight of the day");
+  return `Slice shown: ${parts.join(", ")}.`;
+}
+
+function renderExplore() {
+  const f = state.explore;
+  const set = (key) => (v) => { state.explore = { ...state.explore, [key]: v }; rerender("explore"); };
+  const slice = sliceFlights(f);
+  const total = F.y.length;
+  const best = slice.metrics[HEADLINE], base = slice.metrics.baseline;
+  const positives = slice.y.reduce((a, b) => a + b, 0);
+  const tooFew = slice.index.length < MIN_FLIGHTS || positives < 10;
+
+  let curves = null;
+  if (!tooFew) {
+    const cal = COMPARED.filter((s) => s.key !== HEADLINE_LR).map((s) => ({ ...s, points: calibration(slice.y, slice.probs[s.key]) }));
+    // One axis for both directions, so the diagonal really is "predicted = observed".
+    const calAxis = niceAxis(cal.flatMap((s) => s.points.flatMap((p) => [p.predicted, p.observed])), 5, [0]);
+    curves = { roc: COMPARED.map((s) => ({ ...s, points: rocCurve(slice.y, slice.probs[s.key]) })), cal, calAxis };
+  }
+  const xy = (xa, ya, xTitle, yTitle, label, value) => baseOptions({
+    x: axis(xa, { type: "linear", title: title(xTitle), grid: { color: token("--grid") } }),
+    y: axis(ya, { title: yTitle ? title(yTitle) : undefined }),
+    label, value,
+    extra: { interaction: { mode: "nearest", intersect: false } },
+  });
+  const diagonal = (lo, hi) => ({ label: "", data: [{ x: lo, y: lo }, { x: hi, y: hi }], borderColor: token("--axis"), borderWidth: 1, pointRadius: 0, pointHoverRadius: 0 });
+  const noDiagonalTooltip = (item) => item.dataset.label !== "";
+
+  return slide("explore", "Explore", "Explore the test flights",
+    `Choose a slice of the ${count(total)} test flights. Every number and chart below is recomputed for that slice in your browser, with the same definitions as the Python evaluation.`,
+    h("div", { class: "controls" },
+      selectControl("From", f.from, monthOptions, set("from")),
+      selectControl("To", f.to, monthOptions, set("to")),
+      selectControl("Carrier", f.carrier, [{ value: "all", label: "All carriers" }, ...carrierOptions], set("carrier")),
+      selectControl("Scheduled departure", f.band, HOUR_BANDS, set("band")),
+      selectControl("Inbound aircraft at the cutoff", f.inbound, INBOUND, set("inbound")),
+      selectControl("Weather at the cutoff", f.weather, WEATHER, set("weather")),
+      selectControl("First flight of the day", f.first, FIRST, set("first")),
+      h("button", { class: "reset", type: "button", onclick: () => { state.explore = defaultFilters(); rerender("explore"); } }, "Reset")),
+    h("div", { class: "slice-note" }, describeSlice(f)),
+    h("div", { class: "grid cols-4" },
+      tile("Flights in this slice", count(slice.index.length), { hint: `${percent(slice.index.length / total)} of all test flights` }),
+      tile("Departed 15+ min late", percent(best?.posRate), { hint: `${count(positives)} flights` }),
+      tile("ROC-AUC, boosted trees (all tiers)", fixed(best?.rocAuc), {
+        delta: best?.rocAuc != null && base?.rocAuc != null ? { text: `${signed(best.rocAuc - base.rocAuc)} vs baseline`, good: best.rocAuc >= base.rocAuc } : null,
+      }),
+      tile("PR-AUC, boosted trees", fixed(best?.prAuc), { hint: `chance level = late share (${percent(best?.posRate)})` })),
+    tooFew && notice(`This slice has ${count(slice.index.length)} flights (${count(positives)} late). Metrics on fewer than ${MIN_FLIGHTS} flights or 10 late flights are too noisy to read, so the curves are hidden.`, true),
+    curves && h("div", { class: "grid cols-2" },
+      card({
+        title: "ROC curves for this slice",
+        subtitle: "Higher and further left is better; the diagonal is guessing.",
+        height: 320,
+        legendItems: curves.roc.map((s) => ({ label: `${s.name} (${fixed(slice.metrics[s.key]?.rocAuc)})`, color: s.color })),
+        table: dataTable([
+          { label: "Model", value: (s) => s.name },
+          { label: "ROC-AUC", value: (s) => fixed(slice.metrics[s.key]?.rocAuc), numeric: true },
+          { label: "Points", value: (s) => String(s.points.length), numeric: true },
+        ], curves.roc),
+        config: () => {
+          const options = xy(unitAxis, unitAxis, "False-alarm rate", "Late flights caught",
+            (v) => `False-alarm rate ${Number(v).toFixed(2)}`, (v) => `${(v * 100).toFixed(0)}% caught`);
+          options.plugins.tooltip.filter = noDiagonalTooltip;
+          options.plugins.tooltip.callbacks.title = (items) => (items.length ? `False-alarm rate ${items[0].parsed.x.toFixed(2)}` : "");
+          return {
+            type: "line",
+            data: { datasets: [diagonal(0, 1), ...curves.roc.map((s) => line(s.name, s.points, s.color, { points: false }))] },
+            options,
+          };
+        },
+      }),
+      card({
+        title: "Calibration for this slice",
+        subtitle: "Each dot is a tenth of the flights, ranked by predicted risk. On the diagonal, predictions match how often flights were late.",
+        height: 320,
+        legendItems: curves.cal.map((s) => ({ label: s.name, color: s.color })),
+        table: dataTable([
+          { label: "Model", value: (r) => r.name },
+          { label: "Mean predicted", value: (r) => percent(r.predicted), numeric: true },
+          { label: "Observed late", value: (r) => percent(r.observed), numeric: true },
+          { label: "Flights", value: (r) => count(r.n), numeric: true },
+        ], curves.cal.flatMap((s) => s.points.map((p) => ({ name: s.name, ...p })))),
+        config: () => {
+          const a = { ...curves.calAxis, format: (v) => percent(v, 0) };
+          const options = xy(a, a, "Predicted chance of 15+ min late", null, (v) => v, (v) => `${percent(v)} late`);
+          options.plugins.tooltip.filter = noDiagonalTooltip;
+          options.plugins.tooltip.callbacks.title = (items) => (items.length ? `Predicted ${percent(items[0].parsed.x)}` : "");
+          return {
+            type: "line",
+            data: { datasets: [diagonal(a.min, a.max), ...curves.cal.map((s) => line(s.name, s.points.map((p) => ({ x: p.predicted, y: p.observed })), s.color))] },
+            options,
+          };
+        },
+      })),
+    card({
+      title: "Every model on this slice",
+      subtitle: "Leaky control rows use information from after the cutoff; they are a comparison, not a usable model.",
+      table: dataTable([
+        { label: "Model", value: (m) => modelLabel(m) },
+        { label: "ROC-AUC", value: (m) => fixed(slice.metrics[m].rocAuc), numeric: true },
+        { label: "PR-AUC", value: (m) => fixed(slice.metrics[m].prAuc), numeric: true },
+        { label: "Brier", value: (m) => fixed(slice.metrics[m].brier), numeric: true },
+        { label: "Log loss", value: (m) => fixed(slice.metrics[m].logLoss), numeric: true },
+      ], Object.keys(slice.metrics)),
+    }));
+}
+
+// =====================================================================
+// Part 2: selection
+// =====================================================================
+// More leaves = a more complex tree = a darker step of one blue ramp (ordinal, validated).
+const LEAVES = [{ value: 7, color: "--ordinal-1" }, { value: 15, color: "--ordinal-2" }, { value: 31, color: "--ordinal-3" }];
+
+function renderSelection() {
+  const intro = "Every candidate was trained on all months before each 2024 month and scored on that month (2024 only; the test months were never used). The criterion is the mean monthly log loss: lower is better.";
+  if (!D.selection) {
+    return slide("selection", "Selection", "How the settings were chosen", intro,
+      notice(h("span", null, "No model-selection results were exported. Run ", h("code", null, "uv run python scripts/04_select.py"), ", then ", h("code", null, "scripts/10_export_dashboard.py"), ".")));
+  }
+  const minLeaf = state.minLeaf;
+  const hgb = D.selection.candidates.filter((c) => c.model === "hgb");
+  const lr = D.selection.candidates.filter((c) => c.model === "lr").sort((a, b) => a.log_loss - b.log_loss);
+  const chosen = D.selection.chosen?.hgb;
+  const rates = [...new Set(hgb.map((c) => c.learning_rate))].sort((a, b) => a - b);
+  const trees = [...new Set(hgb.map((c) => c.max_iter))].sort((a, b) => a - b);
+  const shown = hgb.filter((c) => String(c.min_samples_leaf) === minLeaf);
+  const yAxis = niceAxis(shown.map((c) => c.log_loss));
+  const ranked = [...hgb].sort((a, b) => a.log_loss - b.log_loss);
+  const tieRange = ranked.length >= 10 ? ranked[9].log_loss - ranked[0].log_loss : null;
+  const lossAt = (rate, t, leaves) => shown.find((c) => c.learning_rate === rate && c.max_iter === t && c.max_leaf_nodes === leaves)?.log_loss ?? null;
+  const panelRows = (rate) => trees.map((t) => ({ trees: t, ...Object.fromEntries(LEAVES.map((l) => [l.value, lossAt(rate, t, l.value)])) }));
+
+  const panel = (rate) => {
+    const isChosen = chosen && chosen.learning_rate === rate && String(chosen.min_samples_leaf) === minLeaf;
+    return card({
+      title: `Boosted trees, learning rate ${rate}`,
+      subtitle: "Mean 2024 log loss against the number of trees (same y-axis in both panels).",
+      height: 280,
+      legendItems: [...LEAVES.map((l) => ({ label: `${l.value} leaves`, color: l.color })), ...(isChosen ? [{ label: "chosen setting", ring: true }] : [])],
+      table: dataTable([
+        { label: "Trees", value: (r) => String(r.trees), numeric: true },
+        ...LEAVES.map((l) => ({ label: `${l.value} leaves`, value: (r) => fixed(r[l.value], 4), numeric: true })),
+      ], panelRows(rate)),
+      config: () => {
+        const datasets = LEAVES.map((l) => line(`${l.value} leaves`, trees.map((t) => ({ x: t, y: lossAt(rate, t, l.value) })), l.color));
+        if (isChosen) {
+          datasets.push({
+            label: "chosen", data: [{ x: chosen.max_iter, y: lossAt(rate, chosen.max_iter, chosen.max_leaf_nodes) }],
+            pointRadius: 8, pointHoverRadius: 8, pointBackgroundColor: "transparent", pointBorderColor: token("--text-primary"),
+            pointBorderWidth: 1.5, showLine: false,
+          });
+        }
+        const options = baseOptions({
+          x: axis({ min: trees[0], max: trees[trees.length - 1], format: (v) => v }, {
+            type: "linear", grid: { display: false },
+            afterBuildTicks: (scale) => { scale.ticks = trees.map((value) => ({ value })); },
+          }),
+          y: axis({ ...yAxis, format: yAxis.format }),
+          value: (v) => v.toFixed(4),
+          extra: { interaction: { mode: "nearest", intersect: false }, layout: { padding: { left: 12, right: 12, top: 8 } } },
+        });
+        options.plugins.tooltip.callbacks.title = (items) => (items.length ? `${items[0].parsed.x} trees` : "");
+        return { type: "line", data: { datasets }, options };
+      },
+    });
+  };
+
+  return slide("selection", "Selection", "How the settings were chosen", intro,
+    h("div", { class: "controls" }, selectControl("Minimum flights per leaf", minLeaf, [{ value: "50", label: "50" }, { value: "200", label: "200" }], (v) => { state.minLeaf = v; rerender("selection"); })),
+    h("div", { class: "grid cols-2" }, rates.map(panel)),
+    tieRange !== null && notice(`The ten best settings lie within ${fixed(tieRange, 4)} of each other in mean log loss, far less than the month-to-month spread (${fixed(ranked[0].log_loss_sd, 3)}). Too few trees underfit and many large trees overfit, but among the top settings the choice makes no practical difference.`),
+    h("div", { class: "grid cols-2" },
+      card({
+        title: "Ten best boosted-tree settings",
+        table: dataTable([
+          { label: "Rate", value: (c) => String(c.learning_rate), numeric: true },
+          { label: "Leaves", value: (c) => String(c.max_leaf_nodes), numeric: true },
+          { label: "Min leaf", value: (c) => String(c.min_samples_leaf), numeric: true },
+          { label: "Trees", value: (c) => String(c.max_iter), numeric: true },
+          { label: "Log loss", value: (c) => fixed(c.log_loss, 4), numeric: true },
+        ], ranked.slice(0, 10)),
+      }),
+      card({
+        title: "Logistic regression",
+        table: dataTable([
+          { label: "Regularisation C", value: (c) => String(c.C), numeric: true },
+          { label: "Log loss", value: (c) => fixed(c.log_loss, 4), numeric: true },
+          { label: "Brier", value: (c) => fixed(c.brier, 4), numeric: true },
+        ], lr),
+      })));
+}
+
+// =====================================================================
+// Part 3: LLM
+// =====================================================================
+// LLM sizes take categorical slots 3-7 in a fixed order; slots 1-2 and grey already mean trees, LR, baseline.
+const LLM_COLORS = ["--series-3", "--series-4", "--series-5", "--series-6", "--series-7"];
+const REFERENCES = [
+  { key: HEADLINE, label: FAMILY.hgb.label, color: FAMILY.hgb.color },
+  { key: HEADLINE_LR, label: FAMILY.lr.label, color: FAMILY.lr.color },
+  { key: "baseline", label: FAMILY.baseline.label, color: FAMILY.baseline.color },
+];
+const interval = (r) => (r.roc_auc_lo == null ? "" : `${fixed(r.roc_auc_lo)} to ${fixed(r.roc_auc_hi)}`);
+
+function renderLlm() {
+  const intro = "Local Gemma models get the same honest features as the trees, written as CSV rows, plus a few labelled example flights from the months before, and return a probability. They are compared on the same flights.";
+  const heading = "Can a general LLM rank delay risk without training?";
+  if (!D.llm) {
+    return slide("llm", "LLM", heading, intro,
+      notice(h("span", null, "No LLM results were exported. Run ", h("code", null, "uv run python scripts/08_llm_icl.py --test --models gemma4:26b"), " (needs Ollama), then ", h("code", null, "scripts/10_export_dashboard.py"), ".")));
+  }
+  const llm = D.llm;
+  const main = llm.summary.filter((r) => !r.model.includes("@"));
+  const thinking = llm.summary.filter((r) => r.model.includes("@think_subset") && r.llm_model && r.think !== "off");
+  const references = REFERENCES.map((ref) => ({ ...ref, row: main.find((r) => r.model === ref.key) })).filter((r) => r.row);
+  const runs = main.filter((r) => r.llm_model && r.think === "off");
+  const sizes = [...new Set(runs.map((r) => r.llm_model))];
+  const shots = [...new Set(runs.map((r) => r.k))].sort((a, b) => a - b);
+  const flights = main[0]?.n ?? 0;
+  const colorOf = (i) => LLM_COLORS[i % LLM_COLORS.length];
+
+  return slide("llm", "LLM", heading, intro,
+    llm.test_run && notice(h("span", null, "These are results from a ", h("strong", null, "test run"), ` (${count(flights)} flights, from `, h("code", null, llm.source), "). With so few flights the intervals span almost everything and the trained models can score a perfect 1.0 by chance: use this section to check the plumbing, not to compare models."), true),
+    card({
+      title: "ROC-AUC against the number of examples in the prompt (thinking off)",
+      subtitle: `${count(flights)} test flights. Horizontal lines: trained models on the same flights.`,
+      height: 320,
+      legendItems: [
+        ...sizes.map((s, i) => ({ label: s, color: colorOf(i) })),
+        ...references.map((r) => ({ label: `${r.label} (${fixed(r.row.roc_auc)})`, color: r.color })),
+        { label: "Chance (0.5)", color: "--axis" },
+      ],
+      table: dataTable([
+        { label: "Model", value: (r) => (r.llm_model ? `${r.llm_model}, ${r.k} examples` : modelLabel(r.model)) },
+        { label: "ROC-AUC", value: (r) => fixed(r.roc_auc), numeric: true },
+        { label: "95% CI", value: interval, numeric: true },
+        { label: "Brier", value: (r) => fixed(r.brier), numeric: true },
+        { label: "Flights", value: (r) => count(r.n), numeric: true },
+      ], main),
+      config: () => ({
+        type: "line",
+        data: {
+          labels: shots.map(String),
+          datasets: [
+            ...sizes.map((s, i) => line(s, shots.map((k) => runs.find((r) => r.llm_model === s && r.k === k)?.roc_auc ?? null), colorOf(i))),
+            ...references.map((r) => reference(r.label, r.row.roc_auc, shots.length, r.color)),
+            reference("chance", 0.5, shots.length, "--axis", 1),
+          ],
+        },
+        options: baseOptions({
+          x: categoryAxis({ offset: true, title: title("Examples in the prompt") }),
+          y: axis(unitAxis),
+          label: (v) => `${v} examples`,
+        }),
+      }),
+    }),
+    thinking.length > 0 && card({
+      title: "Thinking budget (subset of flights)",
+      subtitle: "Thinking on means the model may reason for up to the stated number of tokens before answering.",
+      table: dataTable([
+        { label: "Model", value: (r) => r.llm_model },
+        { label: "Examples", value: (r) => String(r.k), numeric: true },
+        { label: "Thinking", value: (r) => `${r.think} tokens` },
+        { label: "ROC-AUC", value: (r) => fixed(r.roc_auc), numeric: true },
+        { label: "Seconds per flight", value: (r) => fixed(r.sec_per_pred, 1), numeric: true },
+        { label: "Flights", value: (r) => count(r.n), numeric: true },
+      ], thinking),
+    }),
+    card({
+      title: "Cost and reply quality (thinking off)",
+      table: dataTable([
+        { label: "Model", value: (r) => r.llm_model },
+        { label: "Examples", value: (r) => String(r.k), numeric: true },
+        { label: "Seconds per flight", value: (r) => fixed(r.sec_per_pred, 2), numeric: true },
+        { label: "Unparsed replies", value: (r) => percent(r.unparsed ?? 0, 0), numeric: true },
+      ], runs),
+    }));
+}
+
+// =====================================================================
+// Page
+// =====================================================================
+// Page order: part 1 (intro), part 2 (method, considerations, selection), part 3 (results).
+const SECTIONS = {
+  intro: renderIntro,
+  method: renderMethod, considerations: renderConsiderations, selection: renderSelection,
+  overview: renderOverview, tiers: renderTiers, "over-time": renderOverTime, explore: renderExplore, llm: renderLlm,
+};
+const app = document.getElementById("app");
+
+function rerender(id) {
+  const old = document.getElementById(id);
+  destroyCharts(old);
+  old.replaceWith(SECTIONS[id]());
+  flushCharts();
+}
+function renderAll() {
+  destroyCharts();
+  app.replaceChildren(...Object.values(SECTIONS).map((render) => render()));
+  flushCharts();
+}
+
+if (!D || typeof Chart === "undefined") {
+  app.append(h("section", { class: "slide" }, notice(h("span", null,
+    !D ? "Could not load the results (public/data/data.js). From the repository root, run "
+       : "Could not load the chart library (needs an internet connection). Data file found; run ",
+    h("code", null, "uv run python scripts/10_export_dashboard.py"),
+    " (after 04_select.py and 05_evaluate.py), then reload."), true)));
+} else {
+  renderAll();
+  // Charts bake colours in when built: rebuild on a system theme change, and in light for printing.
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", renderAll);
+  addEventListener("beforeprint", () => { document.documentElement.setAttribute("data-theme", "light"); renderAll(); });
+  addEventListener("afterprint", () => { document.documentElement.removeAttribute("data-theme"); renderAll(); });
+}
+</script>
+</body>
+</html>

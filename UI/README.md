@@ -41,6 +41,20 @@ npm run dev
 
 Open <http://localhost:3000>. Stop it with Ctrl+C.
 
+## Single-page HTML version (no Node needed)
+
+`UI/index.html` shows the same content on one scrolling page, in three parts
+for three speakers: (1) what the project is; (2) what we did: a pipeline and
+modelling flowchart, the rolling folds, key considerations and model
+selection; (3) results: headline, tiers, over time, Explore and LLM. It reads
+`public/data/data.js` (written by the same export step), so after step 2 just
+open the file in a browser.
+
+It has no links, so it prints to a single PDF: File → Print → Save as PDF.
+Printing switches to the light theme, starts each section on a new landscape
+page and hides the controls; Explore prints whatever slice is selected.
+Charts load Chart.js from cdnjs, so the first open needs an internet connection.
+
 ## Other commands (inside `UI/`)
 
 | Command | What it does |
