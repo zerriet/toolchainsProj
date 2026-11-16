@@ -1,8 +1,14 @@
 """Prediction targets derived from signed departure delay in minutes."""
 
+import json
+from pathlib import Path
+
 import numpy as np
 
-from src.utils.constants import LATE_THRESHOLD_MINUTES
+from src.utils.cli import PipelineError, require
+from src.utils.constants import LATE_THRESHOLD_MINUTES, PROJECT_ROOT
+
+SELECTION_PATH = PROJECT_ROOT / "results" / "selection.json"
 
 # Upper bounds (exclusive) of the delay classes: under 15, 15-59, 60+ minutes.
 CLASS_EDGES = (LATE_THRESHOLD_MINUTES, 60.0)
@@ -22,3 +28,12 @@ def make_labels(delay_minutes: np.ndarray, task: str) -> np.ndarray:
 
 def n_classes(task: str) -> int:
     return 2 if task == "binary" else len(CLASS_NAMES)
+
+
+def load_selection(task: str, path: Path = SELECTION_PATH) -> dict:
+    """The settings 04_select.py chose for one task."""
+    selection = json.loads(require(path, "run scripts/04_select.py first").read_text())
+    if task not in selection:
+        raise PipelineError(f"{path.name} has no {task!r} settings: "
+                            f"run scripts/04_select.py --task {task}")
+    return selection[task]

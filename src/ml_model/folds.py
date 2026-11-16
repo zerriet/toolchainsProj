@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 import polars as pl
 
+from src.utils.cli import PipelineError, require
 from src.utils.constants import FEATURES_PATH, FEATURE_COLUMNS, LEAKY_COLUMNS, TARGET
 
 # Features treated as categories. Everything else is numeric (booleans as 0/1).
@@ -28,6 +29,7 @@ def load_table(path=FEATURES_PATH) -> pd.DataFrame:
     That uses no labels, and it keeps codes identical across folds.
     """
     columns = [*_META, TARGET, *FEATURE_COLUMNS, *LEAKY_COLUMNS]
+    require(path, "run scripts/01_download.py and scripts/02_prepare_data.py")
     frame = pl.read_parquet(path, columns=columns)
     frame = frame.with_columns(pl.col(pl.Boolean).cast(pl.Float64))
     df = frame.to_pandas()
@@ -49,6 +51,10 @@ def monthly_folds(df: pd.DataFrame, first: str, last: str) -> list[Fold]:
     """One fold per service month from first to last (YYYY-MM, inclusive)."""
     months = sorted(m for m in df["month_start"].unique()
                     if pd.Timestamp(first) <= m <= pd.Timestamp(last))
+    if not months:
+        have = df["month_start"]
+        raise PipelineError(f"no rows in {first} .. {last}; the feature table covers "
+                            f"{have.min():%Y-%m} .. {have.max():%Y-%m}")
     folds = []
     for month in months:
         test = df.index[df["month_start"] == month].to_numpy()
