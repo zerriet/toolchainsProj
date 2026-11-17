@@ -172,7 +172,7 @@ control. This is a separate template; do not register both with the same ID:
 Return a section element synchronously. `context.shared` provides DOM,
 formatting and chart helpers; `context.components` provides the components above;
 `context.metrics` provides the existing metric calculations. `context.state` is
-local to your section and survives theme changes and printing.
+local to your section and survives rerenders and printing.
 
 Use `context.shared.card` for charts with a table fallback, or register custom
 charts with `context.charts.register(canvas, configOrFactory)`. The runtime creates
@@ -196,7 +196,7 @@ Scope every selector to your section ID, for example:
 #alex-results .comparison { display: grid; gap: 1rem; }
 ```
 
-Use shared theme tokens such as `var(--text-primary)` and `var(--surface-1)`.
+Use shared color tokens such as `var(--text-primary)` and `var(--surface-1)`.
 Avoid global CSS selectors and additional globals. Section scripts are trusted
 repository code; error isolation is not a JavaScript security sandbox.
 
@@ -210,13 +210,13 @@ from the repository root after the model evaluation has completed:
 uv run python scripts/10_export_dashboard.py
 ```
 
-Check your section, image loading, chart/table views, custom interactions, and
-light/dark themes. Chart.js uses a CDN; without network access, shared chart cards
+Check your section, image loading, chart/table views, custom interactions. The
+presentation always uses light mode. Chart.js uses a CDN; without network access, shared chart cards
 show tables while text and local figures remain available.
 
-Select any Explore filters before printing. Choose **Print main presentation**
-or **Print main + appendix** in the toolbar, then **Print / Save PDF**. Printing
-uses light colors, hides controls and preserves the selected Explore slice.
+Select any Explore filters before printing, then use the browser’s File → Print
+/ Save PDF. All enabled sections, including the appendix, are printed. Printing
+hides controls and preserves the selected Explore slice.
 Review the actual PDF: long sections may span pages, and large custom figures
 need to fit the printable landscape height. Captions and source labels should
 remain readable. Disable browser headers and footers in the print dialog.

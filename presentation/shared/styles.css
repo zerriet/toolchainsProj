@@ -1,5 +1,4 @@
-/* Colour roles from the validated palette (same as app/globals.css). Charts read
-   these tokens at render time, so light/dark and print swap in one place. */
+/* Light palette shared by the page and charts. */
 :root {
   color-scheme: light;
   --page: #f9f9f7;
@@ -25,31 +24,6 @@
   --critical: #d03b3b;
   --warning: #fab219;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --page: #0d0d0d;
-    --surface-1: #1a1a19;
-    --text-primary: #f0efec;
-    --text-secondary: #c3c2b7;
-    --grid: #2c2c2a;
-    --axis: #383835;
-    --border: rgba(255, 255, 255, 0.1);
-    --wash: rgba(255, 255, 255, 0.05);
-    --series-1: #3987e5;
-    --series-2: #d95926;
-    --series-3: #199e70;
-    --series-4: #c98500;
-    --series-5: #d55181;
-    --series-6: #008300;
-    --series-7: #9085e9;
-    --ordinal-1: #184f95;
-    --ordinal-2: #3987e5;
-    --ordinal-3: #9ec5f4;
-    --success-text: #0ca30c;
-  }
-}
-
 * { box-sizing: border-box; }
 html {
   background: var(--page);
@@ -175,37 +149,10 @@ td { padding: 0.375rem 0.5rem; border-top: 1px solid var(--grid); font-variant-n
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
-:root[data-theme="dark"] {
-    color-scheme: dark;
-    --page: #0d0d0d;
-    --surface-1: #1a1a19;
-    --text-primary: #f0efec;
-    --text-secondary: #c3c2b7;
-    --grid: #2c2c2a;
-    --axis: #383835;
-    --border: rgba(255, 255, 255, 0.1);
-    --wash: rgba(255, 255, 255, 0.05);
-    --series-1: #3987e5;
-    --series-2: #d95926;
-    --series-3: #199e70;
-    --series-4: #c98500;
-    --series-5: #d55181;
-    --series-6: #008300;
-    --series-7: #9085e9;
-    --ordinal-1: #184f95;
-    --ordinal-2: #3987e5;
-    --ordinal-3: #9ec5f4;
-    --success-text: #0ca30c;
-}
-
-.presentation-toolbar { max-width: 72rem; margin: auto; padding: 1rem 1.5rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; border-bottom: 1px solid var(--border); }
-.speaking-time, .section-meta { font-size: 0.8rem; color: var(--text-secondary); }
+.section-meta { font-size: 0.8rem; color: var(--text-secondary); }
 .section-meta { margin-top: 0.5rem; }
 .appendix > header { border-left: 3px solid var(--axis); padding-left: 1rem; }
 @media print {
-  .presentation-toolbar { display: none; }
-  :root:not([data-print-appendix="true"]) section.appendix { display: none; }
-  .editing-controls { display: none !important; }
   /* Long sections flow onto subsequent pages; never clip to a fixed page height. */
   section.slide { display: block; }
   section.slide > * { margin-bottom: 1rem; }
@@ -216,4 +163,3 @@ td { padding: 0.375rem 0.5rem; border-top: 1px solid var(--grid); font-variant-n
   figure.card { break-inside: avoid; }
   .chart { break-inside: avoid; }
 }
-.presentation-toolbar { scroll-snap-align: start; }

@@ -23,7 +23,7 @@ cards show their tables and the rest of the presentation remains usable.
 - `config.js`: section order, enablement, presenter, minutes, main/appendix,
   contribution script and stylesheet paths, and the seven-minute preset.
 - `runtime.js`: registration, immutable exports, local state, rerenders, errors,
-  chart cleanup, theme/print lifecycle.
+  chart cleanup.
 - `shared/components.js`, `shared/styles.css`, `shared/metrics.js`: common UI,
   chart infrastructure, tokens, and the unchanged metric formulas.
 - `sections/`: the original scientific narrative and result renderers.
@@ -49,9 +49,7 @@ cards show their tables and the rest of the presentation remains usable.
 
 Entries within each placement retain config order. All enabled main sections
 appear first; enabled appendix sections follow on the same scrolling page.
-Disabled sections are absent. Numbering follows enabled display order. The top
-bar shows separate speaking-time totals; these are planning estimates, not
-measurements of how long a presenter will take.
+Disabled sections are absent. Numbering follows enabled display order.
 
 ## Shared components and provenance
 
@@ -105,10 +103,10 @@ A renderer must synchronously return a `<section>` element. Context provides:
 - `data`: deeply frozen dashboard exports, including nested arrays.
 - `shared`, `metrics`, `components`: DOM/formatting helpers, original metric
   functions, and the components above. `shared.card` includes chart/table toggles.
-- `state`: mutable state owned by this ID; retained across rerenders, theme and print.
+- `state`: mutable state owned by this ID; retained across rerenders.
 - `rerender()`: rebuild just this section after updating its state.
 - `charts.register(canvas, configOrFactory)`: queue a chart until its returned DOM
-  is attached. Use a factory so colors resolve from current theme tokens.
+  is attached. Use a factory so colors resolve from shared color tokens.
 - `charts.cleanup()`: destroy live charts in this section. The runtime also cleans
   them automatically before rerendering and discards failed render queues.
 - `onCleanup(dispose)`: release custom listeners/resources before replacement or
@@ -152,13 +150,11 @@ uv run python scripts/05_evaluate.py --task binary
 uv run python scripts/10_export_dashboard.py
 ```
 
-Reload `presentation/index.html`. Check figure captions, chart/table toggles, any filters,
-and light/dark themes. Select Explore filters before printing; the printed slice
-note and metrics preserve those selections. Choose **Print main presentation**
-or **Print main + appendix**, then Print / Save PDF (or File → Print). Printing
-uses light colors and restores your prior theme afterward. Editing controls are
-hidden, and section headers begin new landscape pages. Appendix stays visible
-on screen even when excluded from printing.
+Reload `presentation/index.html`. Check figure captions, chart/table toggles and
+filters. The presentation always uses light mode. Select Explore filters before
+printing; the printed slice note and metrics preserve those selections. Use the
+browser's File → Print / Save PDF. All enabled sections, including the appendix,
+are printed. Controls are hidden and section headers begin new landscape pages.
 
 A section can span several PDF pages. Long sections flow naturally; no CSS page
 break can guarantee a one-page fit. Review actual print preview with your paper
@@ -179,7 +175,7 @@ Use Node 22+ with TypeScript stripping support (verified on Node 26). The browse
 check requires `playwright` resolvable in the test environment and installed
 Google Chrome; it is an optional test dependency, not required to open the page.
 It captures a full screen image and main/appendix PDFs, tests section failures,
-registration/config, chart lifecycle, theme, filters and offline rendering.
+registration/config, chart lifecycle, light mode, filters and offline rendering.
 No Next.js dependency or package configuration is changed for these checks.
 See `VERIFICATION.md` for baseline and staged results, including the pre-existing
 rounded-export metric failure; its tolerance remains unchanged.

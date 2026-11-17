@@ -20,7 +20,6 @@ window.Presentation.config = {
     { id: "example-custom", presenter: "", minutes: 0, enabled: false, placement: "appendix" },
     { id: "example", presenter: "", minutes: 0, enabled: false, placement: "appendix" },
   ],
-  printAppendix: false,
   // Loaded as ordinary scripts, sequentially after the built-in sections.
   contributions: [
     { script: "contributions/example.js", style: "contributions/example.css" },

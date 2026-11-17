@@ -55,11 +55,10 @@ enabled sections, appendix placement, and which ordinary contribution scripts
 load. It also includes an optional seven-minute main presentation with the
 remaining material in the appendix.
 
-Use the top bar to print main content or include the appendix, then Print /
-Save PDF (or File → Print). Printing switches to light colors, starts sections
-on landscape pages and hides controls. Long sections can span multiple pages;
-Explore prints the selected slice. Charts use Chart.js from cdnjs; if unavailable,
-the narrative, figures and tables still render.
+The presentation always uses light mode. Use the browser's File → Print / Save
+PDF to print all enabled sections, including the appendix. Section headers begin
+new landscape pages and controls are hidden. Explore prints the selected slice.
+Charts use Chart.js from cdnjs; if unavailable, tables and narrative still render.
 
 See the [contributor guide](../presentation/README.md) to add or replace a section
 by editing your own contribution files and the presentation configuration.
