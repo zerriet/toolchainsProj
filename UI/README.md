@@ -48,8 +48,10 @@ separate from the Next.js dashboard, and opens directly from disk after the
 export step. It reads the same generated `public/data/data.js`; no Node build
 or server is needed to view it.
 
-The default keeps all nine original sections in order: problem, approach,
-considerations, selection, overview, tiers, over time, Explore, and LLM.
+The current team lineup shows problem, approach, considerations, selection,
+Xinran’s four results sections, and Explore (13 estimated minutes), followed by
+Over time in the appendix (2 minutes). The original overview, tiers and LLM
+sections remain registered but disabled in configuration.
 `presentation/config.js` controls ordering, presenters, speaking-time estimates,
 enabled sections, appendix placement, and which ordinary contribution scripts
 load. It also includes an optional seven-minute main presentation with the
@@ -66,7 +68,8 @@ by editing your own contribution files and the presentation configuration.
 Start with [instructions.md](instructions.md) for copyable component templates
 and step-by-step setup.
 See [staged verification](presentation/VERIFICATION.md) for baseline checks and
-known limitations.
+known limitations. The [PR #7 follow-up](presentation/RESULTS_REVIEW.md) explains
+cohort separation, artifact availability and current regression checks.
 
 ## Other commands (inside `UI/`)
 

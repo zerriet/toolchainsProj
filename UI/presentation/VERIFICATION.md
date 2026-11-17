@@ -1,5 +1,9 @@
 # Baseline and staged verification
 
+This records the original refactor checkpoint. The lineup changed in PR #7;
+see [the follow-up](RESULTS_REVIEW.md) and revisionHistory.md R25 for the current
+configuration and regression coverage.
+
 Verified 2026-11-16 using Node 26.12.0, Playwright and installed Google Chrome
 157 on macOS. All browser visits used `file:///…/UI/index.html`; no web server
 or Next.js process was used. The pre-existing untracked Next build outputs,

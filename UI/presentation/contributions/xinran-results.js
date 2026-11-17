@@ -5,20 +5,40 @@
 (function (P) {
 "use strict";
 const D = P.data;
-const { fixed, signed, percent, count, TIERS, FAMILY, HEADLINE, HEADLINE_LR, LEAKY_HGB, h, token, slide, tile, notice, dataTable, card, niceAxis, axis, categoryAxis, baseOptions, line, reference } = P.shared;
+const { fixed, signed, percent, count, TIERS, FAMILY, HEADLINE, HEADLINE_LR, LEAKY_HGB, h, token, slide, notice, dataTable, card, niceAxis, axis, categoryAxis, baseOptions, line, reference } = P.shared;
 
 const row = (model) => D.summary_binary.find((r) => r.model === model);
 const mrow = (model) => (D.summary_multiclass || []).find((r) => r.model === model);
-const MLP_COLOR = "--series-7";
 const LEAK_COLOR = "--series-4";
 
-// Not in the dashboard export: results/mlp/summary.csv (3-seed average, scripts/08_mlp.py).
-const MLP = { roc_auc: 0.8231, pr_auc: 0.6361, brier: 0.1011, months_beats_lr: 20, months_trees_beat: 19 };
-// Not exported: correlation of the three-class P(15+) with the binary model (docs/modeling/MODELING_RESULTS.md, 3.2).
+// Rounded values transcribed from the checked-in report, not from a local MLP run.
+// Keep this entire comparison separate from dashboard exports, even if dates match:
+// matching dates/counts alone does not establish identical evaluation flights.
+const HISTORICAL_MODELS = {
+  metadata: {
+    source: "docs/modeling/MODELING_RESULTS.md, sections 1, 3.1 and 3.3 (rounded report values; underlying complete artifacts not available here)",
+    period: "2025-01 to 2026-08 (20 monthly folds)",
+    n: "70,055 test flights, as reported in section 1",
+    metrics: "ROC-AUC (higher is better); Brier score (lower is better); MLP averages predictions from 3 seeds",
+  },
+  rows: [
+    { name: "Hour × carrier baseline", roc_auc: 0.708, brier: 0.136 },
+    { name: "Logistic regression", roc_auc: 0.793, brier: 0.117 },
+    { name: "MLP, 3-seed ensemble", roc_auc: 0.823, brier: 0.101 },
+    { name: "Boosted trees", roc_auc: 0.828, brier: 0.099 },
+  ],
+};
+// Historical correlation, not measured again on the current export.
 const MULTI_BINARY_CORR = 0.995;
-// Andrew's LLM run (revisionHistory.md, R19). Same test months, but a sample of flights:
+// Andrew's historical LLM run (revisionHistory.md, R18–R19), independent of D.meta:
 // 1,000 for the main comparison (50 per month), 100 for the thinking budget, 500 for three classes.
 const LLM = {
+  metadata: {
+    source: "Andrew Liao; revisionHistory.md R18–R19; scripts/08_llm_icl.py and 09_llm_results.py (historical reported results)",
+    period: "2025-01 to 2026-08 (20 test months)",
+    n: "1,000 flights (50 per month) for the main comparison; 100 for the thinking budget; 500 for three classes",
+    metrics: "ROC-AUC; the reported best-LLM 95% interval resamples whole days",
+  },
   binary: [
     { label: "Hour × carrier baseline", value: 0.739, color: FAMILY.baseline.color },
     { label: "Best LLM: Gemma 4 26B, no examples", value: 0.785, lo: 0.751, hi: 0.820, color: "--series-3" },
@@ -37,52 +57,62 @@ const bullets = (items) => h("ul", { class: "xr-points" }, items.map(([lead, tex
 const step = (label, ...body) => h("div", { class: "xr-step" }, h("div", { class: "kicker" }, label), ...body);
 const big = (value, color) => h("div", { class: "hero-number", style: color ? `color: var(${color})` : null }, value);
 
-// 1 · Four models against the baseline -----------------------------------
+// Horizontal bar values live on x; shared baseOptions defaults to vertical charts.
+function horizontalOptions(a) {
+  const options = baseOptions({ x: axis(a), y: categoryAxis() });
+  options.indexAxis = "y";
+  options.layout = { padding: { right: 44 } };
+  options.plugins.valueLabels = { format: (v) => fixed(v) };
+  options.plugins.tooltip.callbacks.label = (item) => `${fixed(item.parsed.x)}  ${item.dataset.label}`;
+  return options;
+}
+
+// 1 · Current export, then the separate documented 20-month comparison --------
 function renderModels() {
-  const base = row("baseline"), lr = row(HEADLINE_LR), hgb = row(HEADLINE);
   const models = [
-    { name: FAMILY.baseline.label, type: "Reference", color: FAMILY.baseline.color, ...base },
-    { name: FAMILY.lr.label, type: "Linear", color: FAMILY.lr.color, ...lr },
-    { name: "Small neural net (MLP)", type: "Nonlinear", color: MLP_COLOR, ...MLP },
-    { name: FAMILY.hgb.label, type: "Nonlinear", color: FAMILY.hgb.color, best: true, ...hgb },
-  ];
+    { name: FAMILY.baseline.label, type: "Reference", color: FAMILY.baseline.color, ...row("baseline") },
+    { name: FAMILY.lr.label, type: "Linear", color: FAMILY.lr.color, ...row(HEADLINE_LR) },
+    { name: FAMILY.hgb.label, type: "Nonlinear", color: FAMILY.hgb.color, ...row(HEADLINE) },
+  ].filter(m => Number.isFinite(m.roc_auc));
+  const winner = [...models].sort((a, b) => b.roc_auc - a.roc_auc)[0];
   const a = niceAxis(models.map((m) => m.roc_auc), 5, [0.65]);
-  return slide("xr-models", "Results · late ≥ 15 min", "Nonlinear models win; boosted trees are best",
-    "Every model uses the same four honest tiers and is scored once on held-out test months it never saw in training or tuning.",
-    h("div", { class: "grid cols-2 xr-split" },
-      card({
-        title: "Test ROC-AUC by model",
-        subtitle: "Higher is better. 0.5 is chance.",
-        height: 260,
-        table: dataTable([
-          { label: "Model", value: (m) => m.name },
-          { label: "Type", value: (m) => m.type },
-          { label: "ROC-AUC", value: (m) => fixed(m.roc_auc), numeric: true },
-          { label: "PR-AUC", value: (m) => fixed(m.pr_auc), numeric: true },
-          { label: "Brier", value: (m) => fixed(m.brier), numeric: true },
-        ], models),
-        config: () => ({
-          type: "bar",
-          data: { labels: models.map((m) => m.name), datasets: [{ label: "ROC-AUC", data: models.map((m) => m.roc_auc), backgroundColor: models.map((m) => token(m.color)), borderRadius: 4, maxBarThickness: 34 }] },
-          options: { ...baseOptions({ x: axis(a), y: categoryAxis() }), indexAxis: "y",
-            layout: { padding: { right: 44 } },
-            plugins: { ...baseOptions({}).plugins, valueLabels: { format: (v) => fixed(v) } } },
+  const columns = [
+    { label: "Model", value: (m) => m.name },
+    { label: "ROC-AUC", value: (m) => fixed(m.roc_auc), numeric: true },
+    { label: "PR-AUC", value: (m) => fixed(m.pr_auc), numeric: true },
+    { label: "Brier", value: (m) => fixed(m.brier), numeric: true },
+  ];
+  return slide("xr-models", "Results · late ≥ 15 min", `Best ROC-AUC in this export: ${winner?.name ?? "Unspecified"}`,
+    "The current export compares the baseline, logistic regression and boosted trees. The documented MLP study is shown separately below.",
+    h("div", { class: "xr-current-models" },
+      h("div", { class: "grid cols-2 xr-split" },
+        card({
+          title: "Current export: test ROC-AUC by model",
+          subtitle: "Higher is better. 0.5 is chance. Model families use all four honest tiers.",
+          height: 260,
+          table: dataTable(columns, models),
+          config: () => ({
+            type: "bar",
+            data: { labels: models.map((m) => m.name), datasets: [{ label: "ROC-AUC", data: models.map((m) => m.roc_auc), backgroundColor: models.map((m) => token(m.color)), borderRadius: 4, maxBarThickness: 34 }] },
+            options: horizontalOptions(a),
+          }),
         }),
-      }),
-      h("div", { class: "box" },
-        dataTable([
-          { label: "Model", value: (m) => (m.best ? h("strong", null, m.name) : m.name) },
-          { label: "Type", value: (m) => m.type },
-          { label: "ROC-AUC", value: (m) => (m.best ? h("strong", null, fixed(m.roc_auc)) : fixed(m.roc_auc)), numeric: true },
-          { label: "PR-AUC", value: (m) => fixed(m.pr_auc), numeric: true },
-          { label: "Brier", value: (m) => fixed(m.brier), numeric: true },
-        ], models),
-        bullets([
-          ["Nonlinearity is the gain:", `the MLP beats logistic regression by ${fixed(MLP.roc_auc - lr.roc_auc, 2)} AUC, in all ${MLP.months_beats_lr} test months.`],
-          ["Trees are best:", `${signed(hgb.roc_auc - base.roc_auc)} AUC over the baseline (95% CI ${fixed(hgb.d_roc_auc_lo)} to ${fixed(hgb.d_roc_auc_hi)}, resampling whole days), lowest Brier ${fixed(hgb.brier)}.`],
-          ["Why trees win:", `they capture sharp thresholds and interactions (late inbound + short turnaround), and handle categories and missing values natively. Better than the MLP in ${MLP.months_trees_beat} of 20 months.`],
-        ]))),
-    evidence({ source: "results/binary/summary.csv (scripts/05_evaluate.py); MLP from results/mlp/summary.csv (scripts/08_mlp.py)", period: period(), n: flights(), metrics: "ROC-AUC and PR-AUC (higher is better), Brier score (lower is better); MLP is the average of 3 seeds; gain CI resamples whole days" }));
+        h("div", { class: "box" },
+          dataTable(columns, models),
+          h("p", { class: "xr-current-conclusion" }, winner
+            ? `${winner.name} has the highest displayed ROC-AUC (${fixed(winner.roc_auc)}) among the models in this export. This ranking does not include an MLP.`
+            : "No model ROC-AUC values were exported."))),
+      evidence({ source: "results/binary/summary.csv (scripts/05_evaluate.py), via the current dashboard export", period: period(), n: flights(), metrics: "ROC-AUC and PR-AUC (higher is better), Brier score (lower is better); all rows come from the exported binary summary" })),
+    h("div", { class: "box xr-historical-models" },
+      h("h3", null, "Separate documented study: 20-month model comparison"),
+      notice("Historical report values, not recomputed results. Complete 20-month prediction and MLP artifacts were not available for this review. These values are never combined with the current export, even when its dates match."),
+      dataTable([
+        { label: "Model", value: (m) => m.name },
+        { label: "Reported ROC-AUC", value: (m) => fixed(m.roc_auc), numeric: true },
+        { label: "Reported Brier", value: (m) => fixed(m.brier), numeric: true },
+      ], HISTORICAL_MODELS.rows),
+      h("p", null, "That report finds the MLP above LR in all 20 months and trees above the MLP in 19 of 20 months. These statements describe the historical study only."),
+      evidence(HISTORICAL_MODELS.metadata)));
 }
 
 // 2 · What the data did: tiers and the leaky control -----------------------
@@ -135,7 +165,7 @@ function renderClasses() {
   const mid = TIERS.map((t) => mrow(`hgb__${t.key}`)?.["roc_auc_15-59"] ?? null);
   const base = mrow("baseline"), lr = mrow(HEADLINE_LR), hgb = mrow(HEADLINE);
   const a = niceAxis([...severe, ...mid, base["roc_auc_60+"], base["roc_auc_15-59"]], 5);
-  return slide("xr-classes", "Results · three classes", "Three classes: same answer for 15+, plus a 60+ min warning",
+  return slide("xr-classes", "Results · three classes", "Three classes: a 15+ estimate and a 60+ min warning",
     `Under 15 / 15–59 / 60+ minutes: ${percent(base["share_under 15"])}, ${percent(base["share_15-59"])} and ${percent(base["share_60+"])} of test flights.`,
     h("div", { class: "grid cols-2 xr-split" },
       card({
@@ -160,7 +190,7 @@ function renderClasses() {
         }),
       }),
       h("div", { class: "xr-steps" },
-        step("Nothing lost", big(fixed(MULTI_BINARY_CORR)), h("p", null, `correlation of its P(late ≥ 15) with the binary model; same ROC-AUC (${fixed(hgb.roc_auc_late15)}).`)),
+        step("Exported 15+ comparison", big(fixed(hgb.roc_auc_late15)), h("p", null, `three-class P(15+) ROC-AUC; binary model ROC-AUC ${fixed(row(HEADLINE)?.roc_auc)}. The export does not include their prediction correlation.`)),
         step("Plus severity", h("p", null, "Binary treats a 20-minute and a 3-hour delay alike; this model also gives P(60+ min).")),
         h("div", { class: "box" }, dataTable([
           { label: "60+ min delays", value: (r) => r.metric },
@@ -172,20 +202,21 @@ function renderClasses() {
           { metric: "PR-AUC", base: fixed(base["pr_auc_60+"], 2), lr: fixed(lr["pr_auc_60+"], 2), trees: fixed(hgb["pr_auc_60+"], 2) },
         ])),
         h("p", { class: "evidence slice-note" }, `Random PR-AUC = ${fixed(base["share_60+"])}, the share of 60+ flights.`))),
-    evidence({ source: "results/multiclass/summary.csv (scripts/05_evaluate.py --task multiclass); correlation from docs/modeling/MODELING_RESULTS.md, section 3.2", period: period(), n: flights(), metrics: "one-vs-rest ROC-AUC and PR-AUC per class; random PR-AUC equals the class share" }));
+    evidence({ source: "results/multiclass/summary.csv (scripts/05_evaluate.py --task multiclass)", period: period(), n: flights(), metrics: "one-vs-rest ROC-AUC and PR-AUC per class; random PR-AUC equals the class share" }),
+    notice(`Separately, docs/modeling/MODELING_RESULTS.md section 3.2 reports a P(15+) correlation of ${fixed(MULTI_BINARY_CORR)} for the historical 2025-01 to 2026-08 study (70,055 flights). This correlation is not measured on the current export.`));
 }
 
 // 4 · LLM in-context learning (Andrew) --------------------------------------
 function renderLlm() {
   const rows = LLM.binary;
   const a = niceAxis(rows.map((r) => r.value), 5, [0.5]);
-  const t = niceAxis(LLM.thinking.map((r) => r.auc), 4, [0.65, 0.8]);
+  const bestLlm = rows.find((r) => r.lo != null && r.hi != null);
   return slide("xr-llm", "Results · LLM extension", "A general LLM beats the baseline, but trained models win",
     "Local Gemma 4 models (Ollama, temperature 0) get the same honest features as CSV rows, optionally with labelled example flights from earlier months, and return a probability. No training.",
     h("div", { class: "grid cols-2 xr-split" },
       card({
-        title: "ROC-AUC on the same 1,000 test flights",
-        subtitle: "50 flights per test month. Best LLM shown with its 95% interval (resampling whole days).",
+        title: "Historical LLM study: ROC-AUC on the same 1,000 sampled flights",
+        subtitle: `50 flights per month across 20 months. Gemma 26B: ROC-AUC ${fixed(bestLlm.value)}; 95% CI ${fixed(bestLlm.lo)}–${fixed(bestLlm.hi)} (resampling whole days).`,
         height: 260,
         table: dataTable([
           { label: "Model", value: (r) => r.label },
@@ -195,9 +226,7 @@ function renderLlm() {
         config: () => ({
           type: "bar",
           data: { labels: rows.map((r) => r.label), datasets: [{ label: "ROC-AUC", data: rows.map((r) => r.value), backgroundColor: rows.map((r) => token(r.color)), borderRadius: 4, maxBarThickness: 34 }] },
-          options: { ...baseOptions({ x: axis(a), y: categoryAxis() }), indexAxis: "y",
-            layout: { padding: { right: 44 } },
-            plugins: { ...baseOptions({}).plugins, valueLabels: { format: (v) => fixed(v) } } },
+          options: horizontalOptions(a),
         }),
       }),
       h("div", { class: "xr-steps" },
@@ -207,8 +236,8 @@ function renderLlm() {
           ["60+ min delays:", `26B ${fixed(LLM.severe.llm)} vs trees ${fixed(LLM.severe.trees)} and baseline ${fixed(LLM.severe.baseline)} (500 flights).`],
           ["Takeaway:", "on structured tabular data, a small trained model is far better and far cheaper than prompting a general LLM."],
         ]),
-        notice(`Exploratory: the best LLM setting was picked on these test flights, and trees/LR are scored on the same 1,000-flight sample (0.866 / 0.821), not the full test set (${fixed(row(HEADLINE).roc_auc)} / ${fixed(row(HEADLINE_LR).roc_auc)}).`, true))),
-    evidence({ source: "Andrew Liao, scripts/08_llm_icl.py and 09_llm_results.py; numbers from revisionHistory.md R19", period: `${D.meta.test_months[0]} to ${D.meta.test_months[1]}, same test months as the trained models`, n: "1,000 flights (50 per month) for the main comparison; 100 for the thinking budget; 500 for three classes", metrics: "ROC-AUC with 95% intervals resampling whole days" }));
+        notice("Exploratory historical experiment: the best LLM setting was picked on these test flights. Trees/LR (0.866 / 0.821) were scored on that same 1,000-flight sample. This experiment is independent of the current dashboard export and is not a comparison against its full-cohort scores.", true))),
+    evidence(LLM.metadata));
 }
 
 P.registerSection({ id: "xr-models", render: renderModels });

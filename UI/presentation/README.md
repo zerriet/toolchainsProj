@@ -127,18 +127,21 @@ Use shared color tokens, text helpers and grid classes. Do not redefine global
 
 ## Seven-minute option
 
-The default retains all nine original sections in their original order (17
-estimated minutes). To use the documented shorter **main** presentation, enable
-the last line in `config.js`:
+The current team lineup estimates 13 minutes main and 2 minutes appendix.
+Xinran’s four results sections replace the enabled overview, tiers and LLM
+sections; those originals remain registered and can be re-enabled. To use the
+shorter **main** presentation, enable the last line in `config.js`:
 
 ```js
 Presentation.config.sections = Presentation.presets.sevenMinutes;
 ```
 
-This gives problem 2 min → approach 2 min → overview 2 min → LLM 1 min. The five
-other original sections remain enabled in the appendix. It changes ordering and
-placement only: no scientific claim or result is rewritten. Assign names and
-adjust estimates in the chosen array as needed.
+This gives problem 2 min → approach 2 min → Xinran’s four results sections 3 min.
+Considerations, selection, Explore and Over time remain enabled in the appendix;
+overview, tiers and the original LLM section remain disabled. Assign names and
+adjust estimates in the chosen array as needed. Current export results and the
+reported historical studies retain separate provenance; see
+[the results review follow-up](RESULTS_REVIEW.md).
 
 ## Refresh results, preview and print
 
@@ -175,10 +178,14 @@ cd UI && npm test
 ```
 
 Use Node 22+ with TypeScript stripping support (verified on Node 26). The browser
-check requires `playwright` resolvable in the test environment and installed
-Google Chrome; it is an optional test dependency, not required to open the page.
-It captures a full screen image and main/appendix PDFs, tests section failures,
-registration/config, chart lifecycle, theme, filters and offline rendering.
+check requires `playwright` resolvable in the test environment, installed
+Google Chrome and Poppler’s `pdftotext`; these are test dependencies, not required
+to open the page.
+It runs `runtime-browser.cjs` against a stable configuration fixture, then tests
+the actual team lineup, historical cohort separation, actual bar tooltips and
+printed confidence intervals. It also covers section failures, registration,
+chart lifecycle, themes, filters and offline rendering, and captures screen
+images and main/appendix PDFs.
 No Next.js dependency or package configuration is changed for these checks.
 See `VERIFICATION.md` for baseline and staged results, including the pre-existing
 rounded-export metric failure; its tolerance remains unchanged.

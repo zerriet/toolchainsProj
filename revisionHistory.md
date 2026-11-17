@@ -337,3 +337,59 @@ Later round: 6 validation gates, 7 SHA256 and DuckDB reports, 8 extra tiers,
 - *Files:* `src/utils/cli.py`, `src/data_preparation/validated_raw.py`, `table.py`,
   `src/ml_model/folds.py`, `tasks.py`, `scripts/02`, `04`, `05`, `07`, `08`, `09`,
   `tests/test_failure_handling.py`, `observationTestRunReport.md`.
+
+### R25 — 2026-11-17 — Mark (with Codex) — PR #7 results presentation review fixes
+- *Scope:* follow-up to Xinran's `results/xinran` commit `3d85184` (PR #7), on
+  `fix/xinran-results-review`. No changes to the Next.js application, exporter,
+  generated data, model metrics or the existing metric-test tolerances.
+- *Artifact availability:* checked local prepared-data metadata, predictions,
+  fold metrics and dashboard exports; the trees of all fetched origin branches;
+  GitHub releases; and GitHub Actions artifacts. Complete machine-readable
+  20-month outputs were not found in those sources. The local binary results
+  contain 42,547 flights from 2025-01 to 2025-12 (12 months); prepared inputs end
+  at 2025-12, and there is no local MLP or multiclass output directory. The
+  checked-in modelling report describes the 2025-01 to 2026-08 study with 70,055
+  flights, but does not substitute for its unavailable prediction artifacts.
+- *Fix 1 — consistent model comparisons:* compare baseline, LR and trees from
+  the current export only, with the winning ROC-AUC derived from those values.
+  Put the documented baseline/LR/three-seed-MLP/trees comparison in a separate
+  historical table, using the report's rounded values and its own period,
+  sample size and source. Never join it to the export just because dates or
+  counts match. Historical monthly-win claims stay with that study. Also label
+  the multiclass contribution's constant 0.995 correlation as historical rather
+  than a measurement on the current export.
+- *Fix 2 — LLM provenance:* give Andrew's R18–R19 experiment fixed 20-month
+  metadata and its own 1,000/100/500-flight sample sizes. Do not relabel it using
+  current export dates or compare its sampled scores to a different full cohort.
+  Retain the exploratory warning about choosing the best setting on test data.
+- *Fix 3 — horizontal chart tooltips:* both contributed horizontal charts now
+  use `parsed.x` for ROC-AUC, rather than displaying category indices 0–3.
+- *Fix 4 — visible uncertainty:* derive the LLM caption's 0.785 ROC-AUC and
+  0.751–0.820 95% CI from its data fields. The interval stays visible in normal
+  chart view and PDF; the caption no longer claims drawn error bars.
+- *Fix 5 — regression coverage:* split the browser suite into a stable runtime
+  configuration fixture and actual-team-lineup checks. Cover ordering, disabled
+  originals, cohort separation even under matching 20-month metadata, an altered
+  winner, fixed LLM provenance, real bar hover values, multiclass absence and a
+  synthetic presence case, repeated rerenders, dark/light themes, Explore state,
+  offline fallbacks, responsive layout and both PDF modes.
+- *Verified:* metric parity tests pass (2/2); controlled runtime and team browser
+  suites pass with no uncaught page errors. Chrome direct-file PDFs: main 15
+  pages, main plus appendix 17, seven-minute main 9; the latter is a speaking-time
+  estimate, not a page-count promise. Printed text confirms the LLM interval,
+  historical labels/sample size, and main/appendix inclusion. Poppler renders
+  were visually reviewed for readable charts, captions and natural multi-page
+  flow. SHA-256 checks confirm generated exports, exporter, dashboard metrics and
+  their existing test unchanged; `git diff --check` passes.
+- *Known pre-existing failure:* `cd UI && npm test` still passes 2 tests and
+  fails the same rounded-probability check: `lr__t4_LEAKY` log loss
+  0.313345932387803 versus Python 0.3104346241, tolerance 0.0002. No tolerance
+  was loosened. Synthetic multiclass/cohort fixtures verify UI behavior only;
+  they do not validate scientific results.
+- *Files:* `UI/presentation/contributions/xinran-results.js` and `.css`,
+  `UI/presentation/tests/browser.cjs`, `runtime-browser.cjs`,
+  `fixtures/runtime.html`, `UI/presentation/RESULTS_REVIEW.md`, and UI guides.
+- *Next step:* obtain the original complete 20-month artifacts from the team,
+  verify flight/outcome/fold/protocol alignment (including the MLP seed ensemble),
+  then regenerate exports from that run. This change does not fabricate missing
+  months or claim the historical study was rerun locally.
