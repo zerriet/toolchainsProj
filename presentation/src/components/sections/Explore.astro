@@ -1,0 +1,499 @@
+<section class="slide" id="explore">
+  <header>
+    <div class="kicker">11 · Explore</div>
+    <h2 class="title">Explore the test flights</h2>
+    <p class="lede">
+      Choose a slice of the 70,055 test flights. Every number and chart below is
+      recomputed for that slice in your browser, with the same definitions as
+      the Python evaluation.
+    </p>
+  </header>
+  <div class="controls">
+    <label>
+      From
+      <select>
+        <option value="2025-01" selected="">
+          Jan 25
+        </option>
+        <option value="2025-02">Feb 25</option>
+        <option value="2025-03">Mar 25</option>
+        <option value="2025-04">Apr 25</option>
+        <option value="2025-05">May 25</option>
+        <option value="2025-06">Jun 25</option>
+        <option value="2025-07">Jul 25</option>
+        <option value="2025-08">Aug 25</option>
+        <option value="2025-09">Sep 25</option>
+        <option value="2025-10">Oct 25</option>
+        <option value="2025-11">Nov 25</option>
+        <option value="2025-12">Dec 25</option>
+        <option value="2026-01">Jan 26</option>
+        <option value="2026-02">Feb 26</option>
+        <option value="2026-03">Mar 26</option>
+        <option value="2026-04">Apr 26</option>
+        <option value="2026-05">May 26</option>
+        <option value="2026-06">Jun 26</option>
+        <option value="2026-07">Jul 26</option>
+        <option value="2026-08">Aug 26</option>
+      </select>
+    </label>
+    <label>
+      To
+      <select>
+        <option value="2025-01">Jan 25</option>
+        <option value="2025-02">Feb 25</option>
+        <option value="2025-03">Mar 25</option>
+        <option value="2025-04">Apr 25</option>
+        <option value="2025-05">May 25</option>
+        <option value="2025-06">Jun 25</option>
+        <option value="2025-07">Jul 25</option>
+        <option value="2025-08">Aug 25</option>
+        <option value="2025-09">Sep 25</option>
+        <option value="2025-10">Oct 25</option>
+        <option value="2025-11">Nov 25</option>
+        <option value="2025-12">Dec 25</option>
+        <option value="2026-01">Jan 26</option>
+        <option value="2026-02">Feb 26</option>
+        <option value="2026-03">Mar 26</option>
+        <option value="2026-04">Apr 26</option>
+        <option value="2026-05">May 26</option>
+        <option value="2026-06">Jun 26</option>
+        <option value="2026-07">Jul 26</option>
+        <option value="2026-08" selected="">
+          Aug 26
+        </option>
+      </select>
+    </label>
+    <label>
+      Carrier
+      <select>
+        <option value="all" selected="">
+          All carriers
+        </option>
+        <option value="YX">YX (18,506)</option>
+        <option value="WN">WN (17,140)</option>
+        <option value="AA">AA (9,682)</option>
+        <option value="UA">UA (6,279)</option>
+        <option value="DL">DL (5,447)</option>
+        <option value="G4">G4 (2,756)</option>
+        <option value="B6">B6 (2,512)</option>
+        <option value="NK">NK (2,280)</option>
+        <option value="OO">OO (1,952)</option>
+        <option value="OH">OH (1,376)</option>
+        <option value="MQ">MQ (847)</option>
+        <option value="AS">AS (807)</option>
+        <option value="F9">F9 (471)</option>
+      </select>
+    </label>
+    <label>
+      Scheduled departure
+      <select>
+        <option value="all" selected="">
+          All day
+        </option>
+        <option value="early">Before 09:00</option>
+        <option value="late_morning">09:00–11:59</option>
+        <option value="afternoon">12:00–16:59</option>
+        <option value="evening">17:00 and later</option>
+      </select>
+    </label>
+    <label>
+      Inbound aircraft at the cutoff
+      <select>
+        <option value="all" selected="">
+          Any
+        </option>
+        <option value="arrived">Arrived</option>
+        <option value="airborne">Airborne (left its origin)</option>
+        <option value="overdue">Overdue</option>
+        <option value="not_due">Not due yet</option>
+        <option value="none">No inbound aircraft</option>
+      </select>
+    </label>
+    <label>
+      Weather at the cutoff
+      <select>
+        <option value="all" selected="">
+          Any
+        </option>
+        <option value="bad">Rain, snow, storm or fog</option>
+        <option value="clear">None of those</option>
+      </select>
+    </label>
+    <label>
+      First flight of the day
+      <select>
+        <option value="all" selected="">
+          Any
+        </option>
+        <option value="yes">Yes</option>
+        <option value="no">No</option>
+      </select>
+    </label>
+    <button class="reset" type="button">
+      Reset
+    </button>
+  </div>
+  <div class="slice-note">Slice shown: all test months.</div>
+  <div class="grid cols-4">
+    <div class="box tile">
+      <div class="label">Flights in this slice</div>
+      <div class="value">70,055</div>
+      <div class="hint">100.0% of all test flights</div>
+    </div>
+    <div class="box tile">
+      <div class="label">Departed 15+ min late</div>
+      <div class="value">18.0%</div>
+      <div class="hint">12,596 flights</div>
+    </div>
+    <div class="box tile">
+      <div class="label">ROC-AUC, boosted trees (all tiers)</div>
+      <div class="value">0.828</div>
+      <div class="delta" style="color: var(--success-text);">
+        ▲ +0.120 vs baseline
+      </div>
+    </div>
+    <div class="box tile">
+      <div class="label">PR-AUC, boosted trees</div>
+      <div class="value">0.648</div>
+      <div class="hint">chance level = late share (18.0%)</div>
+    </div>
+  </div>
+  <div class="grid cols-2">
+    <figure class="card box">
+      <figcaption>
+        <div>
+          <h3>ROC curves for this slice</h3>
+          <p class="sub">
+            Higher and further left is better; the diagonal is guessing.
+          </p>
+        </div>
+        <button class="toggle" type="button">
+          Show table
+        </button>
+      </figcaption>
+      <ul class="legend">
+        <li>
+          <span class="key" style="background: var(--series-1);"></span>Boosted
+          trees, all tiers (0.828)
+        </li>
+        <li>
+          <span class="key" style="background: var(--series-2);"></span>Logistic
+          regression, all tiers (0.792)
+        </li>
+        <li>
+          <span class="key" style="background: var(--muted);"></span>Hour ×
+          carrier baseline (0.708)
+        </li>
+      </ul>
+      <div class="chart" style="height: 320px;">
+        <canvas
+          data-chart="explore-0"
+          aria-label="Explore the test flights"
+          role="img"
+        ></canvas>
+      </div>
+      <div style="display: none;">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th class="num">ROC-AUC</th>
+                <th class="num">Points</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Boosted trees, all tiers</td>
+                <td class="num">0.828</td>
+                <td class="num">120</td>
+              </tr>
+              <tr>
+                <td>Logistic regression, all tiers</td>
+                <td class="num">0.792</td>
+                <td class="num">120</td>
+              </tr>
+              <tr>
+                <td>Hour × carrier baseline</td>
+                <td class="num">0.708</td>
+                <td class="num">120</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </figure>
+    <figure class="card box">
+      <figcaption>
+        <div>
+          <h3>Calibration for this slice</h3>
+          <p class="sub">
+            Each dot is a tenth of the flights, ranked by predicted risk. On the
+            diagonal, predictions match how often flights were late.
+          </p>
+        </div>
+        <button class="toggle" type="button">
+          Show table
+        </button>
+      </figcaption>
+      <ul class="legend">
+        <li>
+          <span class="key" style="background: var(--series-1);"></span>Boosted
+          trees, all tiers
+        </li>
+        <li>
+          <span class="key" style="background: var(--muted);"></span>Hour ×
+          carrier baseline
+        </li>
+      </ul>
+      <div class="chart" style="height: 320px;">
+        <canvas
+          data-chart="explore-1"
+          aria-label="Explore the test flights"
+          role="img"
+        ></canvas>
+      </div>
+      <div style="display: none;">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th class="num">Mean predicted</th>
+                <th class="num">Observed late</th>
+                <th class="num">Flights</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Boosted trees, all tiers</td>
+                <td class="num">3.1%</td>
+                <td class="num">3.1%</td>
+                <td class="num">7,005</td>
+              </tr>
+              <tr>
+                <td>Boosted trees, all tiers</td>
+                <td class="num">4.1%</td>
+                <td class="num">4.5%</td>
+                <td class="num">7,005</td>
+              </tr>
+              <tr>
+                <td>Boosted trees, all tiers</td>
+                <td class="num">5.0%</td>
+                <td class="num">5.6%</td>
+                <td class="num">7,005</td>
+              </tr>
+              <tr>
+                <td>Boosted trees, all tiers</td>
+                <td class="num">5.9%</td>
+                <td class="num">6.7%</td>
+                <td class="num">7,005</td>
+              </tr>
+              <tr>
+                <td>Boosted trees, all tiers</td>
+                <td class="num">7.2%</td>
+                <td class="num">7.7%</td>
+                <td class="num">7,005</td>
+              </tr>
+              <tr>
+                <td>Boosted trees, all tiers</td>
+                <td class="num">9.0%</td>
+                <td class="num">10.0%</td>
+                <td class="num">7,005</td>
+              </tr>
+              <tr>
+                <td>Boosted trees, all tiers</td>
+                <td class="num">11.9%</td>
+                <td class="num">13.0%</td>
+                <td class="num">7,005</td>
+              </tr>
+              <tr>
+                <td>Boosted trees, all tiers</td>
+                <td class="num">17.5%</td>
+                <td class="num">19.2%</td>
+                <td class="num">7,005</td>
+              </tr>
+              <tr>
+                <td>Boosted trees, all tiers</td>
+                <td class="num">32.5%</td>
+                <td class="num">34.1%</td>
+                <td class="num">7,005</td>
+              </tr>
+              <tr>
+                <td>Boosted trees, all tiers</td>
+                <td class="num">73.0%</td>
+                <td class="num">75.7%</td>
+                <td class="num">7,010</td>
+              </tr>
+              <tr>
+                <td>Hour × carrier baseline</td>
+                <td class="num">4.1%</td>
+                <td class="num">4.9%</td>
+                <td class="num">7,005</td>
+              </tr>
+              <tr>
+                <td>Hour × carrier baseline</td>
+                <td class="num">5.4%</td>
+                <td class="num">6.9%</td>
+                <td class="num">7,005</td>
+              </tr>
+              <tr>
+                <td>Hour × carrier baseline</td>
+                <td class="num">6.7%</td>
+                <td class="num">7.7%</td>
+                <td class="num">7,005</td>
+              </tr>
+              <tr>
+                <td>Hour × carrier baseline</td>
+                <td class="num">8.0%</td>
+                <td class="num">10.5%</td>
+                <td class="num">7,005</td>
+              </tr>
+              <tr>
+                <td>Hour × carrier baseline</td>
+                <td class="num">10.4%</td>
+                <td class="num">12.8%</td>
+                <td class="num">7,005</td>
+              </tr>
+              <tr>
+                <td>Hour × carrier baseline</td>
+                <td class="num">14.0%</td>
+                <td class="num">18.8%</td>
+                <td class="num">7,005</td>
+              </tr>
+              <tr>
+                <td>Hour × carrier baseline</td>
+                <td class="num">17.6%</td>
+                <td class="num">22.1%</td>
+                <td class="num">7,005</td>
+              </tr>
+              <tr>
+                <td>Hour × carrier baseline</td>
+                <td class="num">22.1%</td>
+                <td class="num">24.6%</td>
+                <td class="num">7,005</td>
+              </tr>
+              <tr>
+                <td>Hour × carrier baseline</td>
+                <td class="num">29.2%</td>
+                <td class="num">32.5%</td>
+                <td class="num">7,005</td>
+              </tr>
+              <tr>
+                <td>Hour × carrier baseline</td>
+                <td class="num">36.3%</td>
+                <td class="num">38.9%</td>
+                <td class="num">7,010</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </figure>
+  </div>
+  <figure class="card box">
+    <figcaption>
+      <div>
+        <h3>Every model on this slice</h3>
+        <p class="sub">
+          Leaky control rows use information from after the cutoff; they are a
+          comparison, not a usable model.
+        </p>
+      </div>
+    </figcaption>
+    <div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th class="num">ROC-AUC</th>
+              <th class="num">PR-AUC</th>
+              <th class="num">Brier</th>
+              <th class="num">Log loss</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Hour × carrier baseline</td>
+              <td class="num">0.708</td>
+              <td class="num">0.323</td>
+              <td class="num">0.136</td>
+              <td class="num">0.438</td>
+            </tr>
+            <tr>
+              <td>Logistic regression, Schedule</td>
+              <td class="num">0.712</td>
+              <td class="num">0.345</td>
+              <td class="num">0.135</td>
+              <td class="num">0.431</td>
+            </tr>
+            <tr>
+              <td>Boosted trees, Schedule</td>
+              <td class="num">0.720</td>
+              <td class="num">0.363</td>
+              <td class="num">0.134</td>
+              <td class="num">0.428</td>
+            </tr>
+            <tr>
+              <td>Logistic regression, +PIT today</td>
+              <td class="num">0.733</td>
+              <td class="num">0.386</td>
+              <td class="num">0.131</td>
+              <td class="num">0.419</td>
+            </tr>
+            <tr>
+              <td>Boosted trees, +PIT today</td>
+              <td class="num">0.739</td>
+              <td class="num">0.397</td>
+              <td class="num">0.130</td>
+              <td class="num">0.417</td>
+            </tr>
+            <tr>
+              <td>Logistic regression, +Inbound aircraft</td>
+              <td class="num">0.791</td>
+              <td class="num">0.506</td>
+              <td class="num">0.117</td>
+              <td class="num">0.382</td>
+            </tr>
+            <tr>
+              <td>Boosted trees, +Inbound aircraft</td>
+              <td class="num">0.824</td>
+              <td class="num">0.644</td>
+              <td class="num">0.100</td>
+              <td class="num">0.338</td>
+            </tr>
+            <tr>
+              <td>Logistic regression, +Weather</td>
+              <td class="num">0.792</td>
+              <td class="num">0.507</td>
+              <td class="num">0.116</td>
+              <td class="num">0.381</td>
+            </tr>
+            <tr>
+              <td>Boosted trees, +Weather</td>
+              <td class="num">0.828</td>
+              <td class="num">0.648</td>
+              <td class="num">0.099</td>
+              <td class="num">0.335</td>
+            </tr>
+            <tr>
+              <td>Logistic regression, Leaky control</td>
+              <td class="num">0.856</td>
+              <td class="num">0.699</td>
+              <td class="num">0.091</td>
+              <td class="num">0.320</td>
+            </tr>
+            <tr>
+              <td>Boosted trees, Leaky control</td>
+              <td class="num">0.889</td>
+              <td class="num">0.793</td>
+              <td class="num">0.071</td>
+              <td class="num">0.252</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </figure>
+</section>

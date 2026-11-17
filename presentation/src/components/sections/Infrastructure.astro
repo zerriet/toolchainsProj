@@ -1,0 +1,75 @@
+<section class="slide" id="infrastructure">
+  <header>
+    <div class="kicker">03 · How we worked as a team · Workstream 01 / 04</div>
+    <h2 class="title">Infrastructure</h2>
+    <h3 class="ws-subheading">Make every handoff reproducible.</h3>
+    <p class="lede">
+      The infrastructure work gave teammates a consistent environment and a
+      common contract between the data and modeling code.
+    </p>
+  </header>
+  <figure
+    class="infra-flow"
+    aria-label="A shared environment, consistent datasets and clear interfaces collectively enable smooth team development and reproducibility with a few commands."
+  >
+    <div class="grid cols-3 infra-foundations">
+      <article class="box ws-panel">
+        <span class="ws-label">Environment</span>
+        <h3>One dependency lock</h3>
+        <p>
+          uv.lock fixes dependency versions; uv sync gives every teammate the
+          same Python environment with a simple setup.
+        </p>
+      </article>
+      <article class="box ws-panel">
+        <span class="ws-label">Dataset</span>
+        <h3>Same sources, same raw data</h3>
+        <p>
+          Shared downloaders make setup easy and keep teammates on the same raw
+          datasets from BTS, ASOS and OurAirports, using consistent sources and
+          download settings.
+        </p>
+      </article>
+      <article class="box ws-panel">
+        <span class="ws-label">Handoff</span>
+        <h3>Clearly defined interfaces</h3>
+        <p>
+          Agreed interfaces and data structures let teammates build components
+          in parallel, with compatible inputs and outputs and no conflicting
+          assumptions.
+        </p>
+      </article>
+    </div>
+    <div class="infra-merge" aria-hidden="true">
+      <span></span>
+      <span></span>
+      <span></span>
+    </div>
+    <div class="infra-joint">Together, these provide</div>
+    <div class="infra-split" aria-hidden="true"></div>
+    <div class="grid cols-2 infra-outcomes">
+      <article class="box ws-panel">
+        <span class="ws-label">Team outcome</span>
+        <h3>Smooth development within the team</h3>
+        <p>
+          A common setup, shared datasets and compatible components let us work
+          independently and bring our work together smoothly.
+        </p>
+      </article>
+      <article class="box ws-panel">
+        <span class="ws-label">Project outcome</span>
+        <h3>Reproducibility with a few commands</h3>
+        <p>
+          The same environment, download settings and preparation pipeline make
+          the workflow easy to rerun.
+        </p>
+      </article>
+    </div>
+    <figcaption class="ws-command">
+      <span>Reproduce the setup and data pipeline:</span>
+      <code>uv sync</code>
+      <code>uv run python scripts/01_download.py</code>
+      <code>uv run python scripts/02_prepare_data.py</code>
+    </figcaption>
+  </figure>
+</section>

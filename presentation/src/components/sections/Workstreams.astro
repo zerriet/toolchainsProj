@@ -1,0 +1,80 @@
+<section class="slide" id="workstreams">
+  <header>
+    <div class="kicker">02 · How we worked as a team · Overview</div>
+    <h2 class="title">Four workstreams. One shared prediction task.</h2>
+    <p class="lede">
+      We split responsibilities around clear handoffs so data preparation,
+      baseline experiments and model development could progress in parallel.
+    </p>
+  </header>
+  <figure
+    class="ws-diagram"
+    aria-label="Workstream dependencies: infrastructure enables data preparation, which supplies shared features to baselines and machine learning. Both feed a common evaluation."
+  >
+    <svg
+      class="ws-connectors"
+      viewBox="0 0 1000 320"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <defs>
+        <marker
+          id="ws-arrow"
+          viewBox="0 0 10 10"
+          refX="9"
+          refY="5"
+          markerWidth="7"
+          markerHeight="7"
+          orient="auto"
+        >
+          <path d="M0 0 L10 5 L0 10 Z" fill="currentColor"></path>
+        </marker>
+      </defs>
+      <path
+        d="M630 160 H665 V75 H730"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        marker-end="url(#ws-arrow)"
+      ></path>
+      <path
+        d="M270 160 H360"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        marker-end="url(#ws-arrow)"
+      ></path>
+      <path
+        d="M630 160 H665 V245 H730"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        marker-end="url(#ws-arrow)"
+      ></path>
+    </svg>
+    <div class="ws-node ws-infra">
+      <span class="ws-label">01 · Foundation</span>
+      <h3>Infrastructure</h3>
+      <p>Locked environment, downloaders and shared interfaces</p>
+    </div>
+    <div class="ws-node ws-data">
+      <span class="ws-label">02 · Shared inputs</span>
+      <h3>Data preparation</h3>
+      <p>Validated flight and weather data; features at T − 2 h</p>
+    </div>
+    <div class="ws-node ws-baseline">
+      <span class="ws-label">03 · Reference points</span>
+      <h3>Baselines</h3>
+      <p>Historical frequencies and LLM in-context learning</p>
+    </div>
+    <div class="ws-node ws-ml">
+      <span class="ws-label">04 · Learned relationships</span>
+      <h3>Machine learning</h3>
+      <p>Logistic regression, MLP and boosted trees</p>
+    </div>
+    <figcaption>
+      Shared features feed both experimental workstreams in parallel; both use
+      the same monthly folds for comparison.
+    </figcaption>
+  </figure>
+</section>

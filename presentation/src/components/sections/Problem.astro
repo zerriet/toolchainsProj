@@ -1,0 +1,371 @@
+<section class="slide" id="problem">
+  <header>
+    <div class="kicker">01 · What is the project</div>
+    <h1>Is your flight already late?</h1>
+  </header>
+  <p class="question">
+    Two hours before a scheduled departure from Pittsburgh (PIT), can we predict
+    whether the flight leaves at least 15 minutes late, and how much do airport
+    conditions, the inbound aircraft and the weather add to the schedule alone?
+  </p>
+  <div class="box timeline">
+    <svg
+      viewBox="0 0 1000 330"
+      role="img"
+      aria-label="Timeline: information known up to two hours before departure is used to predict whether the flight leaves 15 or more minutes late"
+    >
+      <defs>
+        <marker
+          id="arrow"
+          viewBox="0 0 10 10"
+          refX="9"
+          refY="5"
+          markerWidth="7"
+          markerHeight="7"
+          orient="auto-start-reverse"
+        >
+          <path d="M0,0 L10,5 L0,10 z" fill="var(--text-primary)"></path>
+        </marker>
+      </defs>
+      <text x="40" y="20" font-size="12" letter-spacing="1" fill="var(--muted)">
+        KNOWN AT PREDICTION TIME (FOUR CUMULATIVE TIERS)
+      </text>
+
+      <rect
+        x="40"
+        y="34"
+        width="560"
+        height="40"
+        rx="6"
+        fill="var(--surface-1)"
+        stroke="var(--border)"
+      ></rect>
+      <rect
+        x="40"
+        y="34"
+        width="4"
+        height="40"
+        rx="2"
+        fill="var(--series-1)"
+      ></rect>
+      <circle cx="68" cy="54" r="11" fill="var(--series-1)"></circle>
+      <text
+        x="68"
+        y="58"
+        text-anchor="middle"
+        font-size="12"
+        font-weight="600"
+        fill="#fff"
+      >
+        1
+      </text>
+      <text
+        x="90"
+        y="59"
+        font-size="14"
+        font-weight="600"
+        fill="var(--text-primary)"
+      >
+        Schedule
+      </text>
+      <text x="232" y="59" font-size="12.5" fill="var(--text-secondary)">
+        carrier, destination, hour, weekday, month, slot traffic
+      </text>
+      <rect
+        x="40"
+        y="84"
+        width="560"
+        height="40"
+        rx="6"
+        fill="var(--surface-1)"
+        stroke="var(--border)"
+      ></rect>
+      <rect
+        x="40"
+        y="84"
+        width="4"
+        height="40"
+        rx="2"
+        fill="var(--series-1)"
+      ></rect>
+      <circle cx="68" cy="104" r="11" fill="var(--series-1)"></circle>
+      <text
+        x="68"
+        y="108"
+        text-anchor="middle"
+        font-size="12"
+        font-weight="600"
+        fill="#fff"
+      >
+        2
+      </text>
+      <text
+        x="90"
+        y="109"
+        font-size="14"
+        font-weight="600"
+        fill="var(--text-primary)"
+      >
+        PIT today
+      </text>
+      <text x="232" y="109" font-size="12.5" fill="var(--text-secondary)">
+        how late departures have been today and in the last hour
+      </text>
+      <rect
+        x="40"
+        y="134"
+        width="560"
+        height="40"
+        rx="6"
+        fill="var(--surface-1)"
+        stroke="var(--border)"
+      ></rect>
+      <rect
+        x="40"
+        y="134"
+        width="4"
+        height="40"
+        rx="2"
+        fill="var(--series-1)"
+      ></rect>
+      <circle cx="68" cy="154" r="11" fill="var(--series-1)"></circle>
+      <text
+        x="68"
+        y="158"
+        text-anchor="middle"
+        font-size="12"
+        font-weight="600"
+        fill="#fff"
+      >
+        3
+      </text>
+      <text
+        x="90"
+        y="159"
+        font-size="14"
+        font-weight="600"
+        fill="var(--text-primary)"
+      >
+        Inbound aircraft
+      </text>
+      <text x="232" y="159" font-size="12.5" fill="var(--text-secondary)">
+        is the plane here yet: arrived, airborne, overdue
+      </text>
+      <rect
+        x="40"
+        y="184"
+        width="560"
+        height="40"
+        rx="6"
+        fill="var(--surface-1)"
+        stroke="var(--border)"
+      ></rect>
+      <rect
+        x="40"
+        y="184"
+        width="4"
+        height="40"
+        rx="2"
+        fill="var(--series-1)"
+      ></rect>
+      <circle cx="68" cy="204" r="11" fill="var(--series-1)"></circle>
+      <text
+        x="68"
+        y="208"
+        text-anchor="middle"
+        font-size="12"
+        font-weight="600"
+        fill="#fff"
+      >
+        4
+      </text>
+      <text
+        x="90"
+        y="209"
+        font-size="14"
+        font-weight="600"
+        fill="var(--text-primary)"
+      >
+        Weather
+      </text>
+      <text x="232" y="209" font-size="12.5" fill="var(--text-secondary)">
+        latest PIT report: wind, visibility, rain, snow, storms
+      </text>
+
+      <rect
+        x="630"
+        y="34"
+        width="330"
+        height="190"
+        rx="6"
+        fill="var(--wash)"
+        stroke="var(--axis)"
+        stroke-dasharray="5 4"
+      ></rect>
+      <text
+        x="795"
+        y="20"
+        text-anchor="middle"
+        font-size="12"
+        letter-spacing="1"
+        fill="var(--muted)"
+      >
+        NOT YET KNOWN
+      </text>
+      <rect
+        x="660"
+        y="96"
+        width="270"
+        height="66"
+        rx="8"
+        fill="var(--surface-1)"
+        stroke="var(--border)"
+      ></rect>
+      <text
+        x="795"
+        y="122"
+        text-anchor="middle"
+        font-size="13"
+        fill="var(--text-secondary)"
+      >
+        Using anything from here is leakage.
+      </text>
+      <text
+        x="795"
+        y="142"
+        text-anchor="middle"
+        font-size="13"
+        fill="var(--text-secondary)"
+      >
+        A "leaky control" model measures the cost.
+      </text>
+
+      <line
+        x1="40"
+        y1="265"
+        x2="960"
+        y2="265"
+        stroke="var(--axis)"
+        stroke-width="2"
+        marker-end="url(#arrow)"
+      ></line>
+      <text x="40" y="290" font-size="12" fill="var(--muted)">
+        earlier that day
+      </text>
+
+      <line
+        x1="615"
+        y1="26"
+        x2="615"
+        y2="265"
+        stroke="var(--text-primary)"
+        stroke-width="2"
+        stroke-dasharray="5 4"
+      ></line>
+      <circle cx="615" cy="265" r="6" fill="var(--text-primary)"></circle>
+      <text
+        x="615"
+        y="290"
+        text-anchor="middle"
+        font-size="13"
+        font-weight="600"
+        fill="var(--text-primary)"
+      >
+        T − 2 h
+      </text>
+      <text
+        x="615"
+        y="308"
+        text-anchor="middle"
+        font-size="12"
+        fill="var(--text-secondary)"
+      >
+        prediction made
+      </text>
+
+      <circle cx="830" cy="265" r="6" fill="var(--series-1)"></circle>
+      <text
+        x="830"
+        y="290"
+        text-anchor="middle"
+        font-size="13"
+        font-weight="600"
+        fill="var(--text-primary)"
+      >
+        T
+      </text>
+      <text
+        x="830"
+        y="308"
+        text-anchor="middle"
+        font-size="12"
+        fill="var(--text-secondary)"
+      >
+        scheduled departure
+      </text>
+      <rect
+        x="830"
+        y="250"
+        width="60"
+        height="10"
+        fill="var(--critical)"
+        opacity="0.8"
+      ></rect>
+      <text
+        x="860"
+        y="244"
+        text-anchor="middle"
+        font-size="12"
+        font-weight="600"
+        fill="var(--text-primary)"
+      >
+        ≥ 15 min = late
+      </text>
+    </svg>
+  </div>
+  <div class="grid cols-3 why">
+    <div class="box">
+      <h3>Travelers</h3>
+      <p>
+        Two hours out is when people decide when to leave for the airport, or
+        whether a tight connection is at risk. A calibrated chance of delay,
+        given early, is something they can act on.
+      </p>
+    </div>
+    <div class="box">
+      <h3>Airport and airline operations</h3>
+      <p>
+        Gates, crews and connections are planned hours ahead. Knowing which
+        departures are likely to slip lets staff act before the delay spreads.
+      </p>
+    </div>
+    <div class="box">
+      <h3>Which data is worth it</h3>
+      <p>
+        Each tier costs effort to collect in real time. Adding tiers one at a
+        time, with a strict cutoff, shows what each one honestly adds over the
+        schedule alone.
+      </p>
+    </div>
+  </div>
+  <div class="grid cols-3">
+    <div class="box tile">
+      <div class="label">PIT departures that left 15+ min late</div>
+      <div class="value">18.0%</div>
+      <div class="hint">70,055 test flights, Jan 25 to Aug 26</div>
+    </div>
+    <div class="box tile">
+      <div class="label">Models compared</div>
+      <div class="value">2 families × 4 tiers</div>
+      <div class="hint">
+        boosted trees and logistic regression, plus an hour × carrier baseline
+        and local LLMs
+      </div>
+    </div>
+    <div class="box tile">
+      <div class="label">Best honest ROC-AUC</div>
+      <div class="value">0.828</div>
+      <div class="hint">boosted trees with all four tiers (details below)</div>
+    </div>
+  </div>
+</section>

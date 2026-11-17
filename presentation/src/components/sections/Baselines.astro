@@ -1,0 +1,40 @@
+<section class="slide" id="baselines">
+  <header>
+    <div class="kicker">05 · How we worked as a team · Workstream 03 / 04</div>
+    <h2 class="title">Baselines</h2>
+    <h3 class="ws-subheading">
+      Start with history, then test learning from examples.
+    </h3>
+    <p class="lede">
+      We explored two reference approaches: historical delay rates and an LLM
+      estimating delay probability from examples in its prompt.
+    </p>
+  </header>
+  <div class="grid cols-2">
+    <article class="box ws-panel">
+      <span class="ws-label">Historical baseline · initial proposal</span>
+      <h3>A flight’s past delay rate</h3>
+      <p>
+        Use historical records for each flight number to estimate delay
+        probability. When a flight has no history, use the average delay rate
+        for its route between the two cities.
+      </p>
+    </article>
+    <article class="box ws-panel">
+      <span class="ws-label">LLM baseline · in-context learning</span>
+      <h3>Examples → delay probability</h3>
+      <p>
+        Provide examples of past flights and their outcomes in the prompt, then
+        ask the LLM to estimate the probability that a specific flight will
+        depart late.
+      </p>
+    </article>
+  </div>
+  <div class="ws-fallback" aria-label="Proposed historical baseline fallback">
+    <span>Flight-number history</span>
+    <span aria-hidden="true">→</span>
+    <span>No history available?</span>
+    <span aria-hidden="true">→</span>
+    <span>Route average</span>
+  </div>
+</section>

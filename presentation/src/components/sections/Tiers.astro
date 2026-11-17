@@ -1,0 +1,129 @@
+<section class="slide" id="xr-tiers">
+  <header>
+    <div class="kicker">08 · Results · late ≥ 15 min</div>
+    <h2 class="title">The inbound aircraft carries most of the gain</h2>
+    <p class="lede">
+      Tiers are added one at a time; every feature is cut at two hours before
+      departure.
+    </p>
+    <div class="section-meta">Presenter: Xinran</div>
+  </header>
+  <div class="grid cols-2 xr-split">
+    <figure class="card box">
+      <figcaption>
+        <div>
+          <h3>ROC-AUC as each tier is added</h3>
+          <p class="sub">
+            Grey line: hour × carrier baseline (0.708). Last bar: a deliberately
+            leaky model that ignores the cutoff.
+          </p>
+        </div>
+        <button class="toggle" type="button">
+          Show table
+        </button>
+      </figcaption>
+      <ul class="legend">
+        <li>
+          <span class="key" style="background: var(--series-1);"></span>Boosted
+          trees
+        </li>
+        <li>
+          <span class="key" style="background: var(--series-2);"></span>Logistic
+          regression
+        </li>
+        <li>
+          <span class="key" style="background: var(--series-4);"></span>Leaky
+          control (ignores cutoff)
+        </li>
+        <li>
+          <span class="key" style="background: var(--muted);"></span>Hour ×
+          carrier baseline
+        </li>
+      </ul>
+      <div class="chart" style="height: 330px;">
+        <canvas
+          data-chart="xr-tiers-0"
+          aria-label="The inbound aircraft carries most of the gain"
+          role="img"
+        ></canvas>
+      </div>
+      <div style="display: none;">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tier</th>
+                <th class="num">Boosted trees</th>
+                <th class="num">Logistic regression</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Schedule</td>
+                <td class="num">0.720</td>
+                <td class="num">0.712</td>
+              </tr>
+              <tr>
+                <td>+ PIT today</td>
+                <td class="num">0.739</td>
+                <td class="num">0.733</td>
+              </tr>
+              <tr>
+                <td>+ Inbound</td>
+                <td class="num">0.824</td>
+                <td class="num">0.791</td>
+              </tr>
+              <tr>
+                <td>+ Weather</td>
+                <td class="num">0.828</td>
+                <td class="num">0.792</td>
+              </tr>
+              <tr>
+                <td>Leaky</td>
+                <td class="num">0.889</td>
+                <td class="num">—</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </figure>
+    <div class="xr-steps">
+      <div class="xr-step">
+        <div class="kicker">1 · Setup</div>
+        <p>
+          Add tiers one at a time: schedule → PIT today → inbound aircraft →
+          weather. Logistic regression and boosted trees at each step.
+        </p>
+      </div>
+      <div class="xr-step">
+        <div class="kicker">2 · Result</div>
+        <div class="hero-number" style="color: var(--series-1);">
+          +0.085
+        </div>
+        <p>
+          from tier 3, the inbound aircraft: is the plane that will fly this
+          flight already late? Delays travel with the plane. Weather adds only
+          +0.004.
+        </p>
+      </div>
+      <div class="xr-step">
+        <div class="kicker">3 · Leaky control</div>
+        <div class="hero-number" style="color: var(--series-4);">
+          0.889
+        </div>
+        <p>
+          ignoring the 2-hour cutoff would inflate AUC by 0.06: the size of the
+          leak our timing rules prevent.
+        </p>
+      </div>
+    </div>
+  </div>
+  <p class="evidence slice-note">
+    Source: results/binary/summary.csv (scripts/05_evaluate.py) · Evaluation
+    period: 2025-01 to 2026-08 (20 monthly folds, rolling origin) · Sample size:
+    70,055 test flights, 18.0% late · Metric definitions: ROC-AUC of boosted
+    trees and logistic regression on cumulative tiers; leaky control ignores the
+    2-hour cutoff
+  </p>
+</section>
