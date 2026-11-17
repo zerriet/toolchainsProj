@@ -123,7 +123,7 @@ P.renderAll = () => {
   destroyCharts();
   document.documentElement.dataset.printAppendix = String(P.config.printAppendix);
   if (!P.data) {
-    app.replaceChildren(notice("Could not load public/data/data.js. Run uv run python scripts/10_export_dashboard.py after selection and evaluation, then reload.", true));
+    app.replaceChildren(notice("Could not load ../UI/public/data/data.js. Run uv run python scripts/10_export_dashboard.py after selection and evaluation, then reload.", true));
     return;
   }
   app.replaceChildren(toolbar(entries), ...entries.map(renderSection));

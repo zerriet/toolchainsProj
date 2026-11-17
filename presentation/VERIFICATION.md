@@ -1,3 +1,7 @@
+> The presentation now lives in top-level `presentation/`. Paths in the historical
+> results below describe the original layout; current verification commands use
+> the new location. Generated data is shared from `UI/public/data/`.
+
 # Baseline and staged verification
 
 Verified 2026-11-16 using Node 26.12.0, Playwright and installed Google Chrome
@@ -100,8 +104,8 @@ all nine original sections, with five in the appendix.
 **Final automated checks passed:**
 
 ```sh
-node --test UI/presentation/tests/metrics.test.cjs
-node UI/presentation/tests/browser.cjs /private/tmp/presentation-review/final
+node --test presentation/tests/metrics.test.cjs
+node presentation/tests/browser.cjs /private/tmp/presentation-review/final
 ```
 
 The browser suite reported no uncaught page errors. Final test PDFs (with retained

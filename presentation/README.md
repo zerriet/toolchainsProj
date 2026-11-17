@@ -1,17 +1,18 @@
 # Team presentation contributor guide
 
 For a step-by-step introduction with copyable templates, start with
-[UI/instructions.md](../instructions.md). This document is the detailed reference.
+[instructions.md](instructions.md). This document is the detailed reference.
 
-Open `../index.html` directly in a browser. This is one scrolling presentation,
-independent of the Next.js application. No server, build, local fetch, module
+Open `index.html` directly in a browser. This is one scrolling presentation,
+independent of the Next.js application in `UI/`. It shares the generated data
+exports in `UI/public/data/`. No server, build, local fetch, module
 imports, hosting or upload step is involved. The scripts are **trusted repository
 code**, with full page access; the section boundary is for ownership and failure
 isolation, not a security sandbox.
 
 ## Ownership and load order
 
-`index.html` loads the generated `public/data/data.js`, then config, metrics,
+`index.html` loads the generated `../UI/public/data/data.js`, then config, metrics,
 shared components, runtime, the nine built-in section scripts, and finally calls
 `Presentation.start()`. Start loads the ordinary contribution scripts in the
 explicit order listed in `config.contributions`, then renders. Local `<script
@@ -27,16 +28,16 @@ cards show their tables and the rest of the presentation remains usable.
   chart infrastructure, tokens, and the unchanged metric formulas.
 - `sections/`: the original scientific narrative and result renderers.
 - `contributions/`: teammate-authored content and small local datasets.
-- `assets/`: local figures. Asset URLs resolve relative to `UI/index.html`.
-- `public/data/`: generated pipeline exports only. Never put authored material here.
+- `assets/`: local figures. Asset URLs resolve relative to `presentation/index.html`.
+- `../UI/public/data/`: generated pipeline exports only. Never put authored material here.
 
 ## Copy a section template
 
 1. Copy `contributions/example.js` to `contributions/alex.js`. Keep **one** of its
    two registration examples, rename its unique ID to `alex-results`, and replace
    the illustrative material. The original examples are disabled by default.
-2. Add `{ script: "presentation/contributions/alex.js",
-   style: "presentation/contributions/alex.css" }` to `config.contributions`.
+2. Add `{ script: "contributions/alex.js",
+   style: "contributions/alex.css" }` to `config.contributions`.
    Omit `style` if shared styles suffice. Dependency scripts, if any, go earlier
    in this same ordered list; do not use local fetch or module imports.
 3. Add `{ id: "alex-results", presenter: "Alex", minutes: 2, enabled: true,
@@ -75,8 +76,8 @@ it explicitly (the template reuses one object). Example values are illustrative,
 not experimental findings. These checks help disclosure; they cannot validate
 scientific claims. Source labels and captions remain visible in print.
 
-Put images in `presentation/assets/` and use a path such as
-`presentation/assets/my-result.png`. Small local data can be constants in your
+Put images in `assets/` and use a path such as
+`assets/my-result.png`. Small local data can be constants in your
 own IIFE. For larger authored data, add an ordinary script to the contribution
 list before the renderer and expose it beneath `Presentation`; include provenance.
 Keep generated results separate and do not alter exported data in a renderer.
@@ -151,7 +152,7 @@ uv run python scripts/05_evaluate.py --task binary
 uv run python scripts/10_export_dashboard.py
 ```
 
-Reload `UI/index.html`. Check figure captions, chart/table toggles, any filters,
+Reload `presentation/index.html`. Check figure captions, chart/table toggles, any filters,
 and light/dark themes. Select Explore filters before printing; the printed slice
 note and metrics preserve those selections. Choose **Print main presentation**
 or **Print main + appendix**, then Print / Save PDF (or File → Print). Printing
@@ -169,8 +170,8 @@ disabled in the print dialog.
 ## Focused verification
 
 ```sh
-node --test UI/presentation/tests/metrics.test.cjs
-node UI/presentation/tests/browser.cjs /tmp/presentation-verification
+node --test presentation/tests/metrics.test.cjs
+node presentation/tests/browser.cjs /tmp/presentation-verification
 cd UI && npm test
 ```
 

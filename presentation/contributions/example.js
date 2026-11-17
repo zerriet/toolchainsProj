@@ -15,7 +15,7 @@ P.registerContentSection({
   id: "example", title: "Contribution template — illustrative only", metadata,
   content: [
     { type: "narrative", text: "Replace this text and all illustrative values with your own sourced material." },
-    { type: "figure", src: "presentation/assets/example.svg", alt: "Two illustrative steps joined by an arrow",
+    { type: "figure", src: "assets/example.svg", alt: "Two illustrative steps joined by an arrow",
       caption: "Illustrative local figure; replace with your own asset", metadata },
     { type: "table", title: "Small comparison — illustrative values", metadata,
       columns: [{ key: "label", label: "Example" }, { key: "value", label: "Illustrative score", numeric: true }], rows },
@@ -37,7 +37,7 @@ P.registerSection({ id: "example-custom", render(context) {
     context.components.evidence(metadata),
     h("div", { class: "example-layout" },
       context.components.narrative({ text: "A custom layout may combine any shared components." }),
-      context.components.figure({ src: "presentation/assets/example.svg", alt: "Illustrative two-step diagram", caption: "Illustrative custom layout", metadata })),
+      context.components.figure({ src: "assets/example.svg", alt: "Illustrative two-step diagram", caption: "Illustrative custom layout", metadata })),
     h("button", { type: "button", class: "reset editing-controls", onclick: () => {
       context.state.expanded = !context.state.expanded;
       context.rerender();

@@ -1,4 +1,4 @@
-/* Run: node UI/presentation/tests/browser.cjs [artifact-directory]
+/* Run: node presentation/tests/browser.cjs [artifact-directory]
  * Requires Playwright + installed Chrome in your test environment; no app dependency. */
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
@@ -7,7 +7,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const output = path.resolve(process.argv[2] || '/tmp/presentation-verification');
 fs.mkdirSync(output, { recursive: true });
-const url = pathToFileURL(path.resolve(__dirname, '../../index.html')).href;
+const url = pathToFileURL(path.resolve(__dirname, '../index.html')).href;
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   try {
