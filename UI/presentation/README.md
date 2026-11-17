@@ -140,7 +140,9 @@ This gives problem 2 min → approach 2 min → Xinran’s four results sections
 Considerations, selection, Explore and Over time remain enabled in the appendix;
 overview, tiers and the original LLM section remain disabled. Assign names and
 adjust estimates in the chosen array as needed. Current export results and the
-reported historical studies retain separate provenance; see
+MLP and LLM results must use the same verified flight cohort. The synchronized
+workflow in the root README replaces historical constants with generated scores.
+Incomplete LLM inference displays a pending notice. See
 [the results review follow-up](RESULTS_REVIEW.md).
 
 ## Refresh results, preview and print

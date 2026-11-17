@@ -43,28 +43,28 @@ execFileSync(process.execPath, [path.join(__dirname, 'runtime-browser.cjs'), pat
     assert.match(await page.locator('.speaking-time').innerText(), /13 min main · 2 min appendix/);
     const chartCount = await page.locator('canvas').count();
 
-    // Live metrics only compare exported models. Historical MLP stays outside.
-    const live = await page.locator('#xr-models .xr-current-models').innerText();
-    assert.doesNotMatch(live, /0\.823|19 of 20|all 20/);
-    assert.equal(await page.locator('#xr-models .xr-current-models table').last().locator('tbody tr').count(), 3);
+    // Every displayed score comes from the verified full export. No historical fallback.
+    assert.equal(exported.meta.unified, true);
+    assert.equal(exported.meta.n_months, 20);
+    assert.equal(exported.meta.n_flights, exported.meta.cohort.n_flights);
+    assert.equal(await page.locator('#xr-models .xr-current-models table').last().locator('tbody tr').count(), 4);
     const liveData = await page.evaluate(() => Chart.getChart(document.querySelector('#xr-models canvas')).data.datasets[0].data);
-    assert.deepEqual(liveData, ['baseline', 'lr__t4_weather', 'hgb__t4_weather'].map(id => exported.summary_binary.find(r => r.model === id).roc_auc));
-    const history = await page.locator('#xr-models .xr-historical-models').innerText();
-    assert.match(history, /70,055/);
-    assert.match(history, /2025-01 to 2026-08/);
-    assert.match(history, /Historical report values/);
-    assert.match(history, /MLP, 3-seed ensemble/);
-    assert.match(history, /0\.828/);
-    const llmEvidence = await page.locator('#xr-llm .evidence').innerText();
-    assert.match(llmEvidence, /2025-01 to 2026-08.*1,000 flights \(50 per month\)/);
-    assert.doesNotMatch(llmEvidence, /same test months as the trained models/);
-    assert.match(await page.locator('#xr-llm figcaption').innerText(), /0\.785; 95% CI 0\.751–0\.820/);
-    assert.equal(await page.locator('#xr-llm figcaption').isVisible(), true);
-
+    assert.deepEqual(liveData, ['baseline', 'lr__t4_weather', 'mlp', 'hgb__t4_weather'].map(id => exported.summary_binary.find(r => r.model === id).roc_auc));
+    assert.equal(await page.locator('.xr-historical-models').count(), 0);
+    assert.doesNotMatch(await page.locator('#xr-models').innerText(), /Historical report values/);
+    const llmComplete = Boolean(exported.llm);
+    if (llmComplete) {
+      assert.equal(exported.llm.cohort.sha256, exported.meta.cohort.sha256);
+      assert.equal(await page.locator('#xr-llm canvas').count(), 1);
+      assert.match(await page.locator('#xr-llm figcaption').innerText(), /95% CI/);
+    } else {
+      assert.equal(await page.locator('#xr-llm canvas').count(), 0);
+      assert.match(await page.locator('#xr-llm').innerText(), /evaluation is pending/);
+    }
     // Exercise actual hover interactions, not only the formatter in isolation.
-    async function checkTooltips() {
-      for (const id of ['xr-models', 'xr-llm']) {
-        const canvas = page.locator(`#${id} canvas`);
+    async function checkTooltips(target = page, ids = ['xr-models', ...(llmComplete ? ['xr-llm'] : [])]) {
+      for (const id of ids) {
+        const canvas = target.locator(`#${id} canvas`);
         await canvas.scrollIntoViewIfNeeded();
         const bars = await canvas.evaluate(canvas => {
           const chart = Chart.getChart(canvas);
@@ -81,7 +81,7 @@ execFileSync(process.execPath, [path.join(__dirname, 'runtime-browser.cjs'), pat
       }
     }
     await checkTooltips();
-    for (const id of ['xr-models', 'xr-tiers', 'xr-llm']) {
+    for (const id of ['xr-models', 'xr-tiers', ...(llmComplete ? ['xr-llm'] : [])]) {
       const toggle = page.locator(`#${id} button.toggle`).first();
       await toggle.click();
       assert.equal(await toggle.innerText(), 'Show chart');
@@ -113,9 +113,12 @@ execFileSync(process.execPath, [path.join(__dirname, 'runtime-browser.cjs'), pat
     for (const name of ['main', 'with-appendix']) {
       const text = execFileSync('pdftotext', ['-raw', path.join(output, `${name}.pdf`), '-'], { encoding: 'utf8' });
       const compactText = text.replace(/\s+/g, '');
-      assert.ok(/95%CI0\.751[–-]0\.820/.test(compactText), `${name}: missing printed LLM interval`);
-      assert.ok(compactText.includes('Historicalreportvalues'), `${name}: missing historical-study label`);
-      assert.ok(compactText.includes('70,055'), `${name}: missing historical sample size`);
+      if (llmComplete) {
+        const llm = exported.llm.summary.find(r => r.llm_model && !r.model.includes('@'));
+        const interval = `${llm.roc_auc_lo.toFixed(3)}–${llm.roc_auc_hi.toFixed(3)}`;
+        assert.ok(compactText.includes(interval), `${name}: missing printed full-cohort LLM interval`);
+      }
+      assert.ok(compactText.includes(exported.meta.n_flights.toLocaleString('en')), `${name}: missing cohort sample size`);
       assert.equal(compactText.includes('Monthbymonth'), name === 'with-appendix');
     }
     await page.emulateMedia({ media: 'screen' });
@@ -135,21 +138,32 @@ execFileSync(process.execPath, [path.join(__dirname, 'runtime-browser.cjs'), pat
     assert.equal(await page.locator('#xr-llm').isVisible(), true);
     await page.pdf({ path: path.join(output, 'seven-minute-main.pdf'), preferCSSPageSize: true, printBackground: true });
 
-    // Cohort/count matching never silently merges historical MLP into the export.
-    // Also verify the title follows the displayed values when a different model wins.
-    for (const months of [12, 20]) {
-      const data = structuredClone(exported);
-      data.meta.test_months = ['2025-01', months === 20 ? '2026-08' : '2025-12'];
-      data.meta.n_months = months;
-      data.meta.n_flights = months === 20 ? 70055 : 42547;
-      data.summary_binary.find(r => r.model === 'lr__t4_weather').roc_auc = 0.95;
-      const variant = await open(data);
-      assert.match(await variant.locator('#xr-models h2').innerText(), /Logistic regression/);
-      assert.equal(await variant.locator('#xr-models .xr-historical-models').innerText(), history);
-      assert.equal(await variant.locator('#xr-llm .evidence').innerText(), llmEvidence);
-      assert.equal(await variant.locator('#xr-models .xr-current-models table').last().locator('tbody tr').count(), 3);
-      await variant.close();
-    }
+    // The title follows the exported scores. A stale LLM cohort is never shown.
+    const changed = structuredClone(exported);
+    changed.summary_binary.find(r => r.model === 'lr__t4_weather').roc_auc = 0.95;
+    if (changed.llm) changed.llm.cohort.sha256 = 'different-cohort';
+    const changedPage = await open(changed);
+    assert.match(await changedPage.locator('#xr-models h2').innerText(), /Logistic regression/);
+    assert.equal(await changedPage.locator('#xr-llm canvas').count(), 0);
+    await changedPage.close();
+    // UI-only LLM fixture covers the completed path while real inference may be pending.
+    const synthetic = structuredClone(exported);
+    synthetic.llm = { cohort: structuredClone(exported.meta.cohort), summary: [{
+      model: 'synthetic__k0_think-off', llm_model: 'Synthetic UI fixture', k: 0, think: 'off',
+      roc_auc: .66, roc_auc_lo: .60, roc_auc_hi: .72, n: exported.meta.n_flights,
+    }] };
+    const syntheticPage = await open(synthetic);
+    assert.match(await syntheticPage.locator('#xr-llm figcaption').innerText(), /0\.660; 95% CI 0\.600–0\.720/);
+    await checkTooltips(syntheticPage, ['xr-llm']);
+    await syntheticPage.pdf({ path: path.join(output, 'synthetic-ui-llm.pdf'), preferCSSPageSize: true, printBackground: true });
+    const syntheticText = execFileSync('pdftotext', ['-raw', path.join(output, 'synthetic-ui-llm.pdf'), '-'], { encoding: 'utf8' }).replace(/\s+/g, '');
+    assert.ok(syntheticText.includes('95%CI0.600–0.720'), 'synthetic UI fixture CI must print');
+    await syntheticPage.close();
+    synthetic.llm.cohort.sha256 = 'wrong-flight-cohort';
+    const mismatchedPage = await open(synthetic);
+    assert.equal(await mismatchedPage.locator('#xr-llm canvas').count(), 0);
+    assert.match(await mismatchedPage.locator('#xr-llm').innerText(), /evaluation is pending/);
+    await mismatchedPage.close();
     // Multiclass absence and presence: synthetic values exercise UI only.
     for (const present of [false, true]) {
       const data = structuredClone(exported);
@@ -161,7 +175,7 @@ execFileSync(process.execPath, [path.join(__dirname, 'runtime-browser.cjs'), pat
       assert.equal(await variant.locator('#xr-classes canvas').count(), present ? 1 : 0);
       assert.equal(await variant.locator('.section-error').count(), 0);
       if (!present) assert.match(await variant.locator('#xr-classes').innerText(), /not exported/);
-      else assert.match(await variant.locator('#xr-classes').innerText(), /correlation is not measured on the current export/);
+      else assert.doesNotMatch(await variant.locator('#xr-classes').innerText(), /historical/);
       await variant.close();
     }
     const offline = await open(exported, true);

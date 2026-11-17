@@ -41,6 +41,7 @@ function tierLabel(model) {
   return TIERS.find((t) => t.key === key)?.label ?? "";
 }
 function modelLabel(model) {
+  if (model === "mlp") return "MLP (3-seed ensemble)";
   const f = family(model);
   if (f === "baseline") return FAMILY.baseline.label;
   if (f === "llm") return model;

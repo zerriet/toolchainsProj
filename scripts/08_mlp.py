@@ -16,6 +16,7 @@ models were frozen, as a second nonlinear model family:
 Writes results/mlp/*.csv, predictions.parquet and results/figures/mlp_*.png.
 """
 
+import argparse
 import itertools
 import json
 import sys
@@ -29,18 +30,19 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from joblib import Parallel, delayed
-from threadpoolctl import threadpool_limits
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.dataset import tier_columns
+from src.ml_model.cohort import require_months, assert_same, write as write_cohort
+from src.ml_model.parallel import run_parallel
 from src.ml_model.folds import load_table, monthly_folds
 from src.ml_model.metrics import day_bootstrap, scores
 from src.ml_model.models import make_hgb, make_lr, make_mlp
 from src.ml_model.tasks import make_labels
 from src.utils.constants import TARGET
+from src.utils.cli import run
 
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "results"
@@ -84,19 +86,29 @@ def partial_dependence(df, y, columns, selection, mlp_params):
 
 
 def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--first", default="2025-01")
+    ap.add_argument("--last", default="2026-08")
+    ap.add_argument("--jobs", type=int, default=None)
+    ap.add_argument("--threads-per-job", type=int, default=None)
+    args = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     FIG.mkdir(parents=True, exist_ok=True)
     warnings.simplefilter("ignore")
     df = load_table()
+    require_months(df, args.first, args.last)
+    test_folds = monthly_folds(df, args.first, args.last)
+    expected = df.loc[np.concatenate([f.test_index for f in test_folds])]
+    saved = pd.read_parquet(RES / "binary" / "predictions.parquet")
+    assert_same(expected, saved, "MLP reference predictions")
     y = make_labels(df[TARGET].to_numpy(), "binary")
     columns = list(tier_columns(4))
     selection = json.loads((RES / "selection.json").read_text())["binary"]
 
     # 1. Selection on 2024.
     sel_folds = monthly_folds(df, "2024-01", "2024-12")
-    with threadpool_limits(2):
-        runs = Parallel(n_jobs=2, backend="threading", verbose=5)(
-            delayed(fit_month)(df, f, y, columns, p, 0) for p in GRID for f in sel_folds)
+    runs = run_parallel(fit_month, [(df, f, y, columns, p, 0) for p in GRID for f in sel_folds],
+                        n_jobs=args.jobs, threads_per_job=args.threads_per_job)
     rows = [{**info, **{k: v for k, v in scores(y[te], probs).items() if k in ("log_loss", "brier", "roc_auc")}}
             for info, te, probs in runs]
     sel = pd.DataFrame(rows)
@@ -111,15 +123,12 @@ def main() -> None:
     print(sel_sum.to_string(index=False)); print("chosen", chosen)
 
     # 2. Test months, once, three seeds.
-    test_folds = monthly_folds(df, "2025-01", "2026-12")
-    with threadpool_limits(2):
-        runs = Parallel(n_jobs=2, backend="threading", verbose=5)(
-            delayed(fit_month)(df, f, y, columns, chosen, s) for s in SEEDS for f in test_folds)
-    saved = pd.read_parquet(RES / "binary" / "predictions.parquet")
+    runs = run_parallel(fit_month, [(df, f, y, columns, chosen, s) for s in SEEDS for f in test_folds],
+                        n_jobs=args.jobs, threads_per_job=args.threads_per_job)
     # The saved predictions must come from this same table (same rows, same labels).
     assert (y[saved.index] == saved["y"].to_numpy()).all()
     assert (df.loc[saved.index, "FlightDate"].astype(str).to_numpy() == saved["FlightDate"].astype(str).to_numpy()).all()
-    pred = saved[["FlightDate", "month_start", "sched_hour_local", "y"]].copy()
+    pred = saved[["flight_id", "dep_delay_minutes", "FlightDate", "month_start", "sched_hour_local", "y"]].copy()
     for s in SEEDS:
         col = np.full(len(df), np.nan)
         for info, te, probs in runs:
@@ -130,6 +139,7 @@ def main() -> None:
     for m in ("baseline", "lr__t4_weather", "hgb__t4_weather"):
         pred[f"{m}__p1"] = saved[f"{m}__p1"]
     pred.to_parquet(OUT / "predictions.parquet")
+    write_cohort(OUT / "cohort.json", pred)
     timing = pd.DataFrame([info for info, _, _ in runs])
     timing.to_csv(OUT / "test_fit_times.csv", index=False)
 
@@ -195,4 +205,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    run(main)

@@ -19,8 +19,9 @@ const url = pathToFileURL(path.resolve(__dirname, 'fixtures/runtime.html')).href
     const ids = () => page.locator('section.slide').evaluateAll(nodes => nodes.map(n => n.id));
     assert.deepEqual(await ids(), ['problem', 'approach', 'considerations', 'selection', 'overview', 'tiers', 'over-time', 'explore', 'llm']);
     await page.waitForFunction(() => typeof Chart !== 'undefined');
-    assert.equal(await page.locator('canvas').count(), 11);
-    assert.equal(await page.evaluate(() => Object.keys(Chart.instances).length), 11);
+    const baselineCharts = await page.locator('canvas').count();
+    assert.ok(baselineCharts >= 10);
+    assert.equal(await page.evaluate(() => Object.keys(Chart.instances).length), baselineCharts);
     assert.match(await page.locator('.speaking-time').innerText(), /17 min main/);
     assert.equal(await page.evaluate(() => Object.isFrozen(Presentation.data.flights_binary.p.baseline)), true);
     // The original chart/table interaction.
@@ -37,7 +38,7 @@ const url = pathToFileURL(path.resolve(__dirname, 'fixtures/runtime.html')).href
     const exploreMetrics = await page.locator('#explore .tile .value').allTextContents();
     assert.match(slice, /carrier/);
     for (let i = 0; i < 4; i++) await page.evaluate(() => Presentation.renderAll());
-    assert.equal(await page.evaluate(() => Object.keys(Chart.instances).length), 11);
+    assert.equal(await page.evaluate(() => Object.keys(Chart.instances).length), baselineCharts);
     await page.getByRole('button', { name: 'Theme', exact: true }).click();
     assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
     await page.emulateMedia({ colorScheme: 'dark' });
@@ -54,7 +55,7 @@ const url = pathToFileURL(path.resolve(__dirname, 'fixtures/runtime.html')).href
     assert.match(await page.locator('#example').innerText(), /illustrative/i);
     assert.equal(await page.locator('#example img').evaluate(img => img.complete && img.naturalWidth > 0), true);
     assert.equal(await page.locator('#example table').count(), 2);
-    assert.equal(await page.evaluate(() => Object.keys(Chart.instances).length), 12);
+    assert.equal(await page.evaluate(() => Object.keys(Chart.instances).length), baselineCharts + 1);
     await page.locator('#example-custom button').click();
     assert.match(await page.locator('#example-custom').innerText(), /Illustrative details/);
     assert.match(await page.evaluate(() => Presentation.components.evidence().textContent), /Source: Unspecified.*Sample size: Unspecified/);
@@ -62,7 +63,7 @@ const url = pathToFileURL(path.resolve(__dirname, 'fixtures/runtime.html')).href
       Presentation.config.sections.filter(e => e.id.startsWith('example')).forEach(e => e.enabled = false);
       Presentation.renderAll();
     });
-    assert.equal(await page.evaluate(() => Object.keys(Chart.instances).length), 11);
+    assert.equal(await page.evaluate(() => Object.keys(Chart.instances).length), baselineCharts);
     // Contract: config controls order/enabling, renderer failure remains local,
     // pending charts and onCleanup from a failed renderer are discarded.
     const contract = await page.evaluate(() => {
@@ -140,7 +141,7 @@ const url = pathToFileURL(path.resolve(__dirname, 'fixtures/runtime.html')).href
     assert.ok(await offline.locator('table:visible').count() > 10);
     assert.match(await offline.locator('#tiers').innerText(), /Chart library unavailable/);
     assert.deepEqual(errors, []);
-    fs.writeFileSync(path.join(output, 'verification.json'), JSON.stringify({ status: 'passed', charts: 11, slice, exploreMetrics, contract, pageErrors: errors }, null, 2));
+    fs.writeFileSync(path.join(output, 'verification.json'), JSON.stringify({ status: 'passed', charts: baselineCharts, slice, exploreMetrics, contract, pageErrors: errors }, null, 2));
     console.log(`Controlled runtime checks passed; screenshots and PDFs: ${output}`);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

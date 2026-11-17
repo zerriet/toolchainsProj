@@ -1,5 +1,12 @@
 # PR #7 results review follow-up
 
+This records the initial R25 fix. The subsequent synchronized-run work (R26)
+replaces the historical fallback with verified generated results. Current
+contributions no longer embed historical MLP/LLM score constants; full-cohort
+LLM metrics remain pending until inference finishes. See the root README
+section "One synchronized evaluation cohort" and `results/synchronized/status.json`.
+The tracked `docs/modeling/CURRENT_RESULTS.json` explicitly records completion.
+
 This follow-up is based on `results/xinran` at `3d85184` (the head of PR #7).
 It fixes the five reviewed presentation issues without changing the exporter,
 model calculations, generated data or Next.js application.

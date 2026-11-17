@@ -19,7 +19,7 @@ from src.utils.constants import FEATURES_PATH, FEATURE_COLUMNS, LEAKY_COLUMNS, T
 
 # Features treated as categories. Everything else is numeric (booleans as 0/1).
 CATEGORICAL = ("Reporting_Airline", "Dest", "in_status", "sched_hour_local", "weekday", "month")
-_META = ("FlightDate", "UTC_CRSDepTime", "cutoff_utc", "label_known_utc", "DepDel15")
+_META = ("Origin", "Flight_Number_Reporting_Airline", "FlightDate", "UTC_CRSDepTime", "cutoff_utc", "label_known_utc", "DepDel15")
 
 
 def load_table(path=FEATURES_PATH) -> pd.DataFrame:
@@ -37,7 +37,10 @@ def load_table(path=FEATURES_PATH) -> pd.DataFrame:
         values = df[name].astype("string")
         df[name] = pd.Categorical(values, categories=sorted(values.dropna().unique()))
     df["month_start"] = pd.to_datetime(df["FlightDate"]).dt.to_period("M").dt.to_timestamp()
-    return df.sort_values("UTC_CRSDepTime", kind="stable").reset_index(drop=True)
+    df = df.sort_values("UTC_CRSDepTime", kind="stable").reset_index(drop=True)
+    from .cohort import flight_ids
+    df["flight_id"] = flight_ids(df)
+    return df
 
 
 @dataclass(frozen=True)
