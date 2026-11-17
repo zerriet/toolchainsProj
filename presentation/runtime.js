@@ -80,11 +80,12 @@ function renderSection(entry) {
   node.id = id;
   node.classList.add("slide");
   if (entry.placement === "appendix") node.classList.add("appendix");
-  const meta = h("div", { class: "section-meta" },
-    entry.placement === "appendix" ? "Appendix · " : "",
-    entry.presenter ? `Presenter: ${entry.presenter} · ` : "",
-    `${entry.minutes} min`);
-  (node.querySelector("header") ?? node).append(meta);
+  const meta = [
+    entry.placement === "appendix" ? "Appendix" : "",
+    entry.presenter ? `Presenter: ${entry.presenter}` : "",
+  ].filter(Boolean).join(" · ");
+  if (meta) (node.querySelector("header") ?? node).append(
+    h("div", { class: "section-meta" }, meta));
   return node;
 }
 P.rerender = id => {

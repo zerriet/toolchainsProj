@@ -17,6 +17,10 @@ const url = pathToFileURL(path.resolve(__dirname, '../index.html')).href;
     await page.goto(url);
     await page.waitForSelector("#explore");
     assert.equal(await page.getByRole('complementary', { name: 'Presentation controls' }).count(), 0);
+    assert.deepEqual(await page.locator('section.slide').evaluateAll(nodes => nodes.map(n => n.id)),
+      ['problem', 'workstreams', 'infrastructure', 'data-preparation', 'baselines', 'machine-learning',
+       'xr-models', 'xr-tiers', 'xr-classes', 'xr-llm', 'explore', 'over-time']);
+    assert.equal(await page.locator('.section-error').count(), 0);
     // Use the original sections as a stable fixture for interaction checks.
     await page.evaluate(() => {
       const originals = ['problem', 'approach', 'considerations', 'selection', 'overview', 'tiers', 'over-time', 'explore', 'llm'];
@@ -133,7 +137,7 @@ const url = pathToFileURL(path.resolve(__dirname, '../index.html')).href;
     const offline = await browser.newPage();
     await offline.route('https://cdnjs.cloudflare.com/**', route => route.abort());
     await offline.goto(url);
-    assert.equal(await offline.locator('section.slide').count(), 10);
+    assert.equal(await offline.locator('section.slide').count(), 12);
     assert.equal(await offline.locator('canvas').count(), 0);
     assert.ok(await offline.locator('table:visible').count() > 10);
     assert.match(await offline.locator('#over-time').innerText(), /Chart library unavailable/);

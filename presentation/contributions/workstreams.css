@@ -1,0 +1,71 @@
+:is(#workstreams, #infrastructure, #data-preparation, #baselines, #machine-learning) .ws-panel h3 { font-size: 1.15rem; margin: 0.7rem 0; line-height: 1.25; }
+:is(#workstreams, #infrastructure, #data-preparation, #baselines, #machine-learning) .ws-panel p { font-size: 0.95rem; line-height: 1.6; color: var(--text-secondary); margin: 0; }
+:is(#workstreams, #infrastructure, #data-preparation, #baselines, #machine-learning) .ws-label { color: var(--series-1); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; }
+:is(#workstreams, #infrastructure, #data-preparation, #baselines, #machine-learning) .ws-decision { border-left: 3px solid var(--series-1); padding: 0.8rem 1rem; background: var(--wash); }
+:is(#workstreams, #infrastructure, #data-preparation, #baselines, #machine-learning) .ws-decision strong { font-size: 0.95rem; }
+:is(#workstreams, #infrastructure, #data-preparation, #baselines, #machine-learning) .ws-decision p { margin: 0.45rem 0 0; color: var(--text-secondary); line-height: 1.55; font-size: 0.9rem; }
+:is(#workstreams, #infrastructure, #data-preparation, #baselines, #machine-learning) .ws-source { margin: 0; color: var(--muted); font-size: 0.7rem; line-height: 1.5; overflow-wrap: anywhere; }
+:is(#workstreams, #data-preparation, #machine-learning) .ws-takeaway { font-size: 1rem; line-height: 1.5; margin: 0; max-width: 60rem; }
+#workstreams .ws-diagram { position: relative; display: grid; grid-template-columns: 27fr 9fr 27fr 10fr 27fr; grid-template-rows: 1fr 1fr auto; gap: 1.5rem 0; margin: 0; }
+#workstreams .ws-connectors { position: absolute; inset: 0; width: 100%; height: calc(100% - 3.5rem); color: var(--series-1); pointer-events: none; }
+#workstreams .ws-node { position: relative; align-self: center; border: 1px solid var(--axis); border-top: 3px solid var(--series-1); border-radius: 8px; background: var(--surface-1); padding: 1rem; }
+#workstreams .ws-node h3 { font-size: 1.1rem; margin: 0.5rem 0; }
+#workstreams .ws-node p { font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5; margin: 0; }
+#workstreams .ws-infra { grid-column: 1; grid-row: 1 / 3; }
+#workstreams .ws-data { grid-column: 3; grid-row: 1 / 3; }
+#workstreams .ws-baseline { grid-column: 5; grid-row: 1; }
+#workstreams .ws-ml { grid-column: 5; grid-row: 2; }
+#workstreams .ws-diagram figcaption { grid-column: 1 / -1; grid-row: 3; font-size: 0.85rem; line-height: 1.5; color: var(--text-secondary); }
+#infrastructure .ws-command { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; font-size: 0.75rem; color: var(--text-secondary); }
+#infrastructure .ws-command code { overflow-wrap: anywhere; }
+#baselines .ws-fallback { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; }
+#baselines .ws-fallback span:nth-child(odd) { padding: 0.7rem 1rem; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem; }
+@media (max-width: 760px) {
+  #workstreams .ws-diagram { grid-template-columns: 1fr 1fr; gap: 2rem 0.75rem; }
+  #workstreams .ws-connectors { display: none; }
+  #workstreams .ws-infra { grid-column: 1 / -1; grid-row: 1; }
+  #workstreams .ws-data { grid-column: 1 / -1; grid-row: 2; }
+  #workstreams .ws-baseline { grid-column: 1; grid-row: 3; align-self: stretch; }
+  #workstreams .ws-ml { grid-column: 2; grid-row: 3; align-self: stretch; }
+  #workstreams .ws-diagram figcaption { grid-row: 4; }
+  #workstreams .ws-data::before, #workstreams .ws-baseline::before, #workstreams .ws-ml::before { content: "↓"; position: absolute; top: -1.9rem; left: 50%; color: var(--series-1); font-size: 1.4rem; }
+}
+@media print {
+  :is(#workstreams, #infrastructure, #data-preparation, #baselines, #machine-learning) .ws-panel p { font-size: 9pt; line-height: 1.4; }
+  :is(#workstreams, #infrastructure, #data-preparation, #baselines, #machine-learning) .ws-panel h3 { font-size: 12pt; margin: 0.4rem 0; }
+  :is(#workstreams, #infrastructure, #data-preparation, #baselines, #machine-learning) .ws-decision p { font-size: 9pt; }
+  :is(#workstreams, #infrastructure, #data-preparation, #baselines, #machine-learning) .ws-source { font-size: 7pt; }
+}
+
+:is(#infrastructure, #data-preparation, #baselines, #machine-learning) .ws-subheading { font-size: 1.15rem; font-weight: 500; line-height: 1.4; margin: 0.65rem 0 0; color: var(--text-secondary); }
+#infrastructure .infra-flow { margin: 0; }
+#infrastructure .infra-merge { display: grid; grid-template-columns: repeat(3, 1fr); height: 1.6rem; margin: 0 16.6667%; border-bottom: 2px solid var(--series-1); }
+#infrastructure .infra-merge span { border-left: 2px solid var(--series-1); }
+#infrastructure .infra-merge span:nth-child(2) { border-left: 0; border-right: 2px solid var(--series-1); transform: translateX(-50%); }
+#infrastructure .infra-merge span:last-child { border-left: 0; border-right: 2px solid var(--series-1); }
+#infrastructure .infra-joint { width: fit-content; margin: 0 auto; padding: 0.6rem 1rem; border: 1px solid var(--series-1); border-radius: 6px; color: var(--series-1); font-size: 0.85rem; background: var(--surface-1); }
+#infrastructure .infra-split { position: relative; margin: 1.5rem 25% 0; height: 1.5rem; border: 2px solid var(--series-1); border-bottom: 0; }
+#infrastructure .infra-split::before { content: ""; position: absolute; height: 1.5rem; bottom: 100%; left: 50%; border-left: 2px solid var(--series-1); }
+#infrastructure .infra-outcomes .ws-panel { border-top: 3px solid var(--series-1); }
+#infrastructure .infra-flow figcaption { margin-top: 1.25rem; }
+@media (max-width: 760px) {
+  #infrastructure .infra-foundations { gap: 0.75rem; border-left: 2px solid var(--series-1); padding-left: 1rem; }
+  #infrastructure .infra-merge { height: 1rem; margin: 0 50%; border: 0; border-left: 2px solid var(--series-1); }
+  #infrastructure .infra-merge span { display: none; }
+  #infrastructure .infra-split { margin: 0 auto; height: 1.5rem; width: 0; border: 0; border-left: 2px solid var(--series-1); }
+  #infrastructure .infra-split::before { display: none; }
+}
+
+#data-preparation .prep-top { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: 1rem; }
+#data-preparation .prep-arrow { align-self: center; }
+#data-preparation .prep-arrow, #data-preparation .prep-down { color: var(--series-1); font-size: 1.75rem; text-align: center; }
+#data-preparation .prep-down { padding: 0.4rem 0; line-height: 1; }
+#data-preparation .prep-features { border: 1px solid var(--axis); border-top: 3px solid var(--series-1); border-radius: 8px; padding: 1.25rem; display: grid; gap: 1rem; }
+#data-preparation .prep-features > header h3 { margin: 0.5rem 0; font-size: 1.2rem; }
+#data-preparation .prep-features > header p, #data-preparation .prep-output p { font-size: 0.9rem; line-height: 1.5; color: var(--text-secondary); margin: 0.4rem 0 0; }
+#data-preparation .prep-output { border: 1px solid var(--series-1); border-radius: 8px; padding: 1rem 1.25rem; background: var(--wash); }
+@media (max-width: 760px) {
+  #data-preparation .prep-top { grid-template-columns: 1fr; gap: 0.5rem; }
+  #data-preparation .prep-arrow { transform: rotate(90deg); justify-self: center; }
+  #data-preparation .prep-features { padding: 1rem; }
+}

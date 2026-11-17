@@ -36,13 +36,13 @@ select, button { font-family: inherit; }
 code { font-size: 0.9em; background: var(--wash); border-radius: 4px; padding: 0 4px; }
 .tabular { font-variant-numeric: tabular-nums; }
 
-/* Each former page is one full-height slide; the page snaps between them. */
+/* Content-sized sections retain scroll snapping without viewport-sized gaps. */
 section.slide {
-  min-height: 100vh;
+  min-height: 0;
   scroll-snap-align: start;
   max-width: 72rem;
   margin: 0 auto;
-  padding: 3rem 1.5rem;
+  padding: 4rem 1.5rem;
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
@@ -61,7 +61,7 @@ h2.title { font-size: 1.5rem; margin: 0.25rem 0 0; }
 @media (max-width: 760px) {
   .cols-2, .cols-3 { grid-template-columns: minmax(0, 1fr); }
   .cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  section.slide { padding: 2rem 1rem; }
+  section.slide { padding: 2.5rem 1rem; }
   h1 { font-size: 1.75rem; }
 }
 
