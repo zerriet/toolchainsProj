@@ -1,0 +1,9 @@
+# Local dashboard dependencies and generated Next.js files
+/node_modules/
+/.next/
+/out/
+/next-env.d.ts
+*.tsbuildinfo
+
+# Generated dashboard exports are also covered by the root data/ rule.
+/public/data/
