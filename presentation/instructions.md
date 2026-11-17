@@ -1,12 +1,12 @@
 # Adding your presentation components
 
-Use this guide to add your part to the scrolling presentation in `UI/index.html`.
-You only need your own contribution files and `UI/presentation/config.js`.
+Use this guide to add your part to the scrolling presentation in `presentation/index.html`.
+You only need your own contribution files and `presentation/config.js`.
 The Next.js dashboard is a separate application.
 
 ## 1. Create your contribution file
 
-Create `UI/presentation/contributions/alex.js`, replacing `alex` with your name
+Create `contributions/alex.js`, replacing `alex` with your name
 or topic. Start with this working content definition:
 
 ```js
@@ -56,18 +56,18 @@ letter. Replace the placeholder text and source information with your own work.
 Do not invent missing evaluation dates, sample sizes or metric definitions;
 missing metadata is visibly labeled **Unspecified**.
 
-For a larger example, copy `presentation/contributions/example.js`. It contains
+For a larger example, copy `contributions/example.js`. It contains
 two separate section registrations: keep the one you need, or rename both IDs
 and configure them separately. Its numbers and diagram are explicitly illustrative.
 
 ## 2. Load and position your section
 
-Edit `UI/presentation/config.js` in two places.
+Edit `presentation/config.js` in two places.
 
 Add your ordinary script to `Presentation.config.contributions`:
 
 ```js
-{ script: "presentation/contributions/alex.js" },
+{ script: "contributions/alex.js" },
 ```
 
 Add your section at the desired position in `Presentation.config.sections`:
@@ -113,19 +113,19 @@ Supply provenance for each data component. Reuse the `metadata` object when it
 applies to the whole experiment; section metadata does not automatically fill
 individual figures or tables.
 
-Put your figures in `UI/presentation/assets/`. Add an image block like this:
+Put your figures in `presentation/assets/`. Add an image block like this:
 
 ```js
 {
   type: "figure",
-  src: "presentation/assets/alex-result.png",
+  src: "assets/alex-result.png",
   alt: "Describe the figure for someone who cannot see it",
   caption: "Describe the result shown in this figure",
   metadata,
 },
 ```
 
-Paths resolve relative to `UI/index.html`, including image paths. Keep small
+Paths resolve relative to `presentation/index.html`, including image paths. Keep small
 authored datasets as constants in your contribution file. Larger authored data
 can use an ordinary script listed before your renderer in `config.contributions`;
 expose it under `Presentation` and document its source. Do not use module imports
@@ -172,7 +172,7 @@ control. This is a separate template; do not register both with the same ID:
 Return a section element synchronously. `context.shared` provides DOM,
 formatting and chart helpers; `context.components` provides the components above;
 `context.metrics` provides the existing metric calculations. `context.state` is
-local to your section and survives theme changes and printing.
+local to your section and survives rerenders and printing.
 
 Use `context.shared.card` for charts with a table fallback, or register custom
 charts with `context.charts.register(canvas, configOrFactory)`. The runtime creates
@@ -180,13 +180,13 @@ queued charts after DOM attachment and cleans them up before replacement. Use
 `context.onCleanup(dispose)` for custom listeners or resources. Custom canvas-only
 layouts must provide their own fallback when Chart.js is unavailable.
 
-For custom CSS, create `presentation/contributions/alex.css` and add its path to
+For custom CSS, create `contributions/alex.css` and add its path to
 your script's configuration entry:
 
 ```js
 {
-  script: "presentation/contributions/alex.js",
-  style: "presentation/contributions/alex.css",
+  script: "contributions/alex.js",
+  style: "contributions/alex.css",
 },
 ```
 
@@ -196,13 +196,13 @@ Scope every selector to your section ID, for example:
 #alex-results .comparison { display: grid; gap: 1rem; }
 ```
 
-Use shared theme tokens such as `var(--text-primary)` and `var(--surface-1)`.
+Use shared color tokens such as `var(--text-primary)` and `var(--surface-1)`.
 Avoid global CSS selectors and additional globals. Section scripts are trusted
 repository code; error isolation is not a JavaScript security sandbox.
 
 ## 5. Preview, print and share
 
-Open `UI/index.html` directly in your browser and reload after editing. No server
+Open `presentation/index.html` directly in your browser and reload after editing. No server
 or build is required. If generated results are missing or have changed, run this
 from the repository root after the model evaluation has completed:
 
@@ -210,13 +210,13 @@ from the repository root after the model evaluation has completed:
 uv run python scripts/10_export_dashboard.py
 ```
 
-Check your section, image loading, chart/table views, custom interactions, and
-light/dark themes. Chart.js uses a CDN; without network access, shared chart cards
+Check your section, image loading, chart/table views, custom interactions. The
+presentation always uses light mode. Chart.js uses a CDN; without network access, shared chart cards
 show tables while text and local figures remain available.
 
-Select any Explore filters before printing. Choose **Print main presentation**
-or **Print main + appendix** in the toolbar, then **Print / Save PDF**. Printing
-uses light colors, hides controls and preserves the selected Explore slice.
+Select any Explore filters before printing, then use the browser’s File → Print
+/ Save PDF. All enabled sections, including the appendix, are printed. Printing
+hides controls and preserves the selected Explore slice.
 Review the actual PDF: long sections may span pages, and large custom figures
 need to fit the printable landscape height. Captions and source labels should
 remain readable. Disable browser headers and footers in the print dialog.
@@ -225,6 +225,6 @@ Commit your contribution script, any authored assets/styles, and the config
 change. Generated data, dependencies and Next.js build outputs are ignored.
 
 For the complete API and verification commands, see
-[the contributor reference](presentation/README.md). The pre-existing exported
+[the contributor reference](README.md). The pre-existing exported
 probability rounding failure is recorded in
-[the verification notes](presentation/VERIFICATION.md); do not loosen its tolerance.
+[the verification notes](VERIFICATION.md); do not loosen its tolerance.

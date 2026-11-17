@@ -1,4 +1,4 @@
-/* Run: node UI/presentation/tests/browser.cjs [artifact-directory]
+/* Run: node presentation/tests/browser.cjs [artifact-directory]
  * Requires Playwright + installed Chrome in your test environment; no app dependency. */
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
@@ -7,7 +7,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const output = path.resolve(process.argv[2] || '/tmp/presentation-verification');
 fs.mkdirSync(output, { recursive: true });
-const url = pathToFileURL(path.resolve(__dirname, '../../index.html')).href;
+const url = pathToFileURL(path.resolve(__dirname, '../index.html')).href;
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   try {
@@ -15,13 +15,19 @@ const url = pathToFileURL(path.resolve(__dirname, '../../index.html')).href;
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(url);
-    await page.waitForSelector("#llm");
+    await page.waitForSelector("#explore");
+    assert.equal(await page.getByRole('complementary', { name: 'Presentation controls' }).count(), 0);
+    // Use the original sections as a stable fixture for interaction checks.
+    await page.evaluate(() => {
+      const originals = ['problem', 'approach', 'considerations', 'selection', 'overview', 'tiers', 'over-time', 'explore', 'llm'];
+      Presentation.config.sections = originals.map(id => ({ id, minutes: 1, enabled: true, placement: 'main' }));
+      Presentation.renderAll();
+    });
     const ids = () => page.locator('section.slide').evaluateAll(nodes => nodes.map(n => n.id));
     assert.deepEqual(await ids(), ['problem', 'approach', 'considerations', 'selection', 'overview', 'tiers', 'over-time', 'explore', 'llm']);
     await page.waitForFunction(() => typeof Chart !== 'undefined');
     assert.equal(await page.locator('canvas').count(), 11);
     assert.equal(await page.evaluate(() => Object.keys(Chart.instances).length), 11);
-    assert.match(await page.locator('.speaking-time').innerText(), /17 min main/);
     assert.equal(await page.evaluate(() => Object.isFrozen(Presentation.data.flights_binary.p.baseline)), true);
     // The original chart/table interaction.
     const toggle = page.locator('#tiers button.toggle').first();
@@ -38,9 +44,8 @@ const url = pathToFileURL(path.resolve(__dirname, '../../index.html')).href;
     assert.match(slice, /carrier/);
     for (let i = 0; i < 4; i++) await page.evaluate(() => Presentation.renderAll());
     assert.equal(await page.evaluate(() => Object.keys(Chart.instances).length), 11);
-    await page.getByRole('button', { name: 'Theme', exact: true }).click();
-    assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
     await page.emulateMedia({ colorScheme: 'dark' });
+    assert.equal(await page.locator('html').evaluate(el => getComputedStyle(el).colorScheme), 'light');
     await page.waitForTimeout(100);
     assert.equal(await page.locator('#explore .slice-note').innerText(), slice);
     assert.deepEqual(await page.locator('#explore .tile .value').allTextContents(), exploreMetrics);
@@ -104,14 +109,9 @@ const url = pathToFileURL(path.resolve(__dirname, '../../index.html')).href;
       Presentation.renderAll();
     });
     await page.emulateMedia({ media: 'print' });
-    assert.equal(await page.locator('#model-results').isVisible(), false);
-    assert.equal(await page.locator('.editing-controls').isVisible(), false);
-    await page.pdf({ path: path.join(output, 'main.pdf'), preferCSSPageSize: true, printBackground: true });
-    assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+    assert.equal(await page.locator('#model-results').isVisible(), true);
     assert.equal(await page.locator('#explore .slice-note').innerText(), slice);
     assert.deepEqual(await page.locator('#explore .tile .value').allTextContents(), exploreMetrics);
-    await page.evaluate(() => { Presentation.config.printAppendix = true; Presentation.renderAll(); });
-    assert.equal(await page.locator('#model-results').isVisible(), true);
     await page.pdf({ path: path.join(output, 'with-appendix.pdf'), preferCSSPageSize: true, printBackground: true });
     // Screen overflow at desktop and mobile widths.
     await page.emulateMedia({ media: 'screen' });
@@ -120,25 +120,23 @@ const url = pathToFileURL(path.resolve(__dirname, '../../index.html')).href;
       await page.waitForTimeout(100);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `horizontal overflow at ${width}`);
     }
-    // The seven-minute preset retains every original section, moving five to appendix.
+    // The shorter preset keeps results in main and supporting sections in appendix.
     await page.evaluate(() => {
       Presentation.config.sections = Presentation.presets.sevenMinutes;
       Presentation.renderAll();
     });
-    assert.match(await page.locator('.speaking-time').innerText(), /7 min main/);
-    assert.deepEqual(await ids(), ['problem', 'approach', 'overview', 'llm', 'considerations', 'selection', 'tiers', 'over-time', 'explore']);
+    assert.deepEqual(await ids(), ['problem', 'approach', 'xr-models', 'xr-tiers', 'xr-classes', 'xr-llm', 'considerations', 'selection', 'explore', 'over-time']);
     await page.emulateMedia({ media: 'print' });
-    await page.evaluate(() => { Presentation.config.printAppendix = false; Presentation.renderAll(); });
-    assert.equal(await page.locator('#tiers').isVisible(), false);
+    assert.equal(await page.locator('#over-time').isVisible(), true);
     await page.pdf({ path: path.join(output, 'seven-minute-main.pdf'), preferCSSPageSize: true, printBackground: true });
     // Offline Chart.js: all narrative and tables remain usable from file://.
     const offline = await browser.newPage();
     await offline.route('https://cdnjs.cloudflare.com/**', route => route.abort());
     await offline.goto(url);
-    assert.equal(await offline.locator('section.slide').count(), 9);
+    assert.equal(await offline.locator('section.slide').count(), 10);
     assert.equal(await offline.locator('canvas').count(), 0);
     assert.ok(await offline.locator('table:visible').count() > 10);
-    assert.match(await offline.locator('#tiers').innerText(), /Chart library unavailable/);
+    assert.match(await offline.locator('#over-time').innerText(), /Chart library unavailable/);
     assert.deepEqual(errors, []);
     fs.writeFileSync(path.join(output, 'verification.json'), JSON.stringify({ status: 'passed', charts: 11, slice, exploreMetrics, contract, pageErrors: errors }, null, 2));
     console.log(`Browser checks passed; screenshots and PDFs: ${output}`);

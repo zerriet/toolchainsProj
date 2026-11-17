@@ -5,7 +5,6 @@ const states = new Map();
 const cleanups = new Map();
 const { h, notice, destroyCharts, flushCharts } = P.shared;
 let started = false;
-let themeBeforePrint;
 
 function freeze(value) {
   if (value && typeof value === "object" && !Object.isFrozen(value)) {
@@ -97,36 +96,16 @@ P.rerender = id => {
   old.replaceWith(renderSection(entry));
   flushCharts();
 };
-function toolbar(entries) {
-  const sum = placement => entries.filter(e => e.placement === placement).reduce((n, e) => n + e.minutes, 0);
-  const printOptions = h("select", { onchange: e => {
-    P.config.printAppendix = e.target.value === "all";
-    document.documentElement.dataset.printAppendix = String(P.config.printAppendix);
-  } },
-    h("option", { value: "main", selected: !P.config.printAppendix }, "Print main presentation"),
-    h("option", { value: "all", selected: P.config.printAppendix }, "Print main + appendix"));
-  return h("aside", { class: "presentation-toolbar", "aria-label": "Presentation controls" },
-    h("span", { class: "speaking-time" }, `Speaking time: ${sum("main")} min main · ${sum("appendix")} min appendix`),
-    h("div", { class: "editing-controls controls" },
-      h("label", null, "PDF contents", printOptions),
-      h("button", { type: "button", class: "reset", onclick: () => window.print() }, "Print / Save PDF"),
-      h("button", { type: "button", class: "reset", onclick: () => {
-        const dark = getComputedStyle(document.documentElement).colorScheme === "dark";
-        document.documentElement.dataset.theme = dark ? "light" : "dark";
-        P.renderAll();
-      } }, "Theme")));
-}
 P.renderAll = () => {
   const app = document.getElementById("app");
   const entries = P.orderedSections();
   for (const id of cleanups.keys()) cleanup(id);
   destroyCharts();
-  document.documentElement.dataset.printAppendix = String(P.config.printAppendix);
   if (!P.data) {
-    app.replaceChildren(notice("Could not load public/data/data.js. Run uv run python scripts/10_export_dashboard.py after selection and evaluation, then reload.", true));
+    app.replaceChildren(notice("Could not load ../UI/public/data/data.js. Run uv run python scripts/10_export_dashboard.py after selection and evaluation, then reload.", true));
     return;
   }
-  app.replaceChildren(toolbar(entries), ...entries.map(renderSection));
+  app.replaceChildren(...entries.map(renderSection));
   flushCharts();
 };
 P.start = async () => {
@@ -151,16 +130,5 @@ P.start = async () => {
   }
   P.renderAll();
   if (loadErrors.length) document.getElementById("app").prepend(notice(loadErrors.join(" "), true));
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => P.renderAll());
-  addEventListener("beforeprint", () => {
-    themeBeforePrint = document.documentElement.getAttribute("data-theme");
-    document.documentElement.dataset.theme = "light";
-    P.renderAll();
-  });
-  addEventListener("afterprint", () => {
-    if (themeBeforePrint == null) document.documentElement.removeAttribute("data-theme");
-    else document.documentElement.setAttribute("data-theme", themeBeforePrint);
-    P.renderAll();
-  });
 };
 })(window.Presentation);

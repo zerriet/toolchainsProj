@@ -43,29 +43,28 @@ Open <http://localhost:3000>. Stop it with Ctrl+C.
 
 ## Single-page HTML version (no Node needed)
 
-`UI/index.html` is a modular team presentation on one scrolling page. It is
+`presentation/index.html` is a modular team presentation on one scrolling page. It is
 separate from the Next.js dashboard, and opens directly from disk after the
 export step. It reads the same generated `public/data/data.js`; no Node build
 or server is needed to view it.
 
 The default keeps all nine original sections in order: problem, approach,
 considerations, selection, overview, tiers, over time, Explore, and LLM.
-`presentation/config.js` controls ordering, presenters, speaking-time estimates,
+`presentation/config.js` (from the repository root) controls ordering, presenters, speaking-time estimates,
 enabled sections, appendix placement, and which ordinary contribution scripts
 load. It also includes an optional seven-minute main presentation with the
 remaining material in the appendix.
 
-Use the top bar to print main content or include the appendix, then Print /
-Save PDF (or File → Print). Printing switches to light colors, starts sections
-on landscape pages and hides controls. Long sections can span multiple pages;
-Explore prints the selected slice. Charts use Chart.js from cdnjs; if unavailable,
-the narrative, figures and tables still render.
+The presentation always uses light mode. Use the browser's File → Print / Save
+PDF to print all enabled sections, including the appendix. Section headers begin
+new landscape pages and controls are hidden. Explore prints the selected slice.
+Charts use Chart.js from cdnjs; if unavailable, tables and narrative still render.
 
-See the [contributor guide](presentation/README.md) to add or replace a section
+See the [contributor guide](../presentation/README.md) to add or replace a section
 by editing your own contribution files and the presentation configuration.
-Start with [instructions.md](instructions.md) for copyable component templates
+Start with [instructions.md](../presentation/instructions.md) for copyable component templates
 and step-by-step setup.
-See [staged verification](presentation/VERIFICATION.md) for baseline checks and
+See [staged verification](../presentation/VERIFICATION.md) for baseline checks and
 known limitations.
 
 ## Other commands (inside `UI/`)

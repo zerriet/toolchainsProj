@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
-const original = require('../../lib/metrics.ts');
+const original = require('../../UI/lib/metrics.ts');
 const scope = { window: { Presentation: {} } };
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../shared/metrics.js'), 'utf8'), scope);
 const metrics = scope.window.Presentation.metrics;
@@ -22,7 +22,7 @@ test('presentation metrics agree exactly with unchanged dashboard metrics', () =
     assert.deepEqual(plain(curve), plain(original.rocCurve(y, p)));
   }
 });
-const file = path.join(__dirname, '../../public/data/flights_binary.json');
+const file = path.join(__dirname, '../../UI/public/data/flights_binary.json');
 test('exported model metrics match the unchanged dashboard implementation exactly', { skip: !fs.existsSync(file) }, () => {
   const { y, p } = JSON.parse(fs.readFileSync(file));
   for (const [model, probabilities] of Object.entries(p)) {

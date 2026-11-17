@@ -14,7 +14,7 @@ UI/public/data/:
   selection.json            2024 selection candidates and the chosen settings
   pipeline.json             rows at each pipeline step, manifest settings
   llm.json                  results/llm (or results/llm_test) summary
-  data.js                   all of the above in one script, for UI/index.html
+  data.js                   all of the above in one script, for presentation/index.html
                             (loads from file:// without a server)
 """
 

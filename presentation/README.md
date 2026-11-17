@@ -1,17 +1,18 @@
 # Team presentation contributor guide
 
 For a step-by-step introduction with copyable templates, start with
-[UI/instructions.md](../instructions.md). This document is the detailed reference.
+[instructions.md](instructions.md). This document is the detailed reference.
 
-Open `../index.html` directly in a browser. This is one scrolling presentation,
-independent of the Next.js application. No server, build, local fetch, module
+Open `index.html` directly in a browser. This is one scrolling presentation,
+independent of the Next.js application in `UI/`. It shares the generated data
+exports in `UI/public/data/`. No server, build, local fetch, module
 imports, hosting or upload step is involved. The scripts are **trusted repository
 code**, with full page access; the section boundary is for ownership and failure
 isolation, not a security sandbox.
 
 ## Ownership and load order
 
-`index.html` loads the generated `public/data/data.js`, then config, metrics,
+`index.html` loads the generated `../UI/public/data/data.js`, then config, metrics,
 shared components, runtime, the nine built-in section scripts, and finally calls
 `Presentation.start()`. Start loads the ordinary contribution scripts in the
 explicit order listed in `config.contributions`, then renders. Local `<script
@@ -22,21 +23,21 @@ cards show their tables and the rest of the presentation remains usable.
 - `config.js`: section order, enablement, presenter, minutes, main/appendix,
   contribution script and stylesheet paths, and the seven-minute preset.
 - `runtime.js`: registration, immutable exports, local state, rerenders, errors,
-  chart cleanup, theme/print lifecycle.
+  chart cleanup.
 - `shared/components.js`, `shared/styles.css`, `shared/metrics.js`: common UI,
   chart infrastructure, tokens, and the unchanged metric formulas.
 - `sections/`: the original scientific narrative and result renderers.
 - `contributions/`: teammate-authored content and small local datasets.
-- `assets/`: local figures. Asset URLs resolve relative to `UI/index.html`.
-- `public/data/`: generated pipeline exports only. Never put authored material here.
+- `assets/`: local figures. Asset URLs resolve relative to `presentation/index.html`.
+- `../UI/public/data/`: generated pipeline exports only. Never put authored material here.
 
 ## Copy a section template
 
 1. Copy `contributions/example.js` to `contributions/alex.js`. Keep **one** of its
    two registration examples, rename its unique ID to `alex-results`, and replace
    the illustrative material. The original examples are disabled by default.
-2. Add `{ script: "presentation/contributions/alex.js",
-   style: "presentation/contributions/alex.css" }` to `config.contributions`.
+2. Add `{ script: "contributions/alex.js",
+   style: "contributions/alex.css" }` to `config.contributions`.
    Omit `style` if shared styles suffice. Dependency scripts, if any, go earlier
    in this same ordered list; do not use local fetch or module imports.
 3. Add `{ id: "alex-results", presenter: "Alex", minutes: 2, enabled: true,
@@ -48,9 +49,7 @@ cards show their tables and the rest of the presentation remains usable.
 
 Entries within each placement retain config order. All enabled main sections
 appear first; enabled appendix sections follow on the same scrolling page.
-Disabled sections are absent. Numbering follows enabled display order. The top
-bar shows separate speaking-time totals; these are planning estimates, not
-measurements of how long a presenter will take.
+Disabled sections are absent. Numbering follows enabled display order.
 
 ## Shared components and provenance
 
@@ -75,8 +74,8 @@ it explicitly (the template reuses one object). Example values are illustrative,
 not experimental findings. These checks help disclosure; they cannot validate
 scientific claims. Source labels and captions remain visible in print.
 
-Put images in `presentation/assets/` and use a path such as
-`presentation/assets/my-result.png`. Small local data can be constants in your
+Put images in `assets/` and use a path such as
+`assets/my-result.png`. Small local data can be constants in your
 own IIFE. For larger authored data, add an ordinary script to the contribution
 list before the renderer and expose it beneath `Presentation`; include provenance.
 Keep generated results separate and do not alter exported data in a renderer.
@@ -104,10 +103,10 @@ A renderer must synchronously return a `<section>` element. Context provides:
 - `data`: deeply frozen dashboard exports, including nested arrays.
 - `shared`, `metrics`, `components`: DOM/formatting helpers, original metric
   functions, and the components above. `shared.card` includes chart/table toggles.
-- `state`: mutable state owned by this ID; retained across rerenders, theme and print.
+- `state`: mutable state owned by this ID; retained across rerenders.
 - `rerender()`: rebuild just this section after updating its state.
 - `charts.register(canvas, configOrFactory)`: queue a chart until its returned DOM
-  is attached. Use a factory so colors resolve from current theme tokens.
+  is attached. Use a factory so colors resolve from shared color tokens.
 - `charts.cleanup()`: destroy live charts in this section. The runtime also cleans
   them automatically before rerendering and discards failed render queues.
 - `onCleanup(dispose)`: release custom listeners/resources before replacement or
@@ -151,13 +150,11 @@ uv run python scripts/05_evaluate.py --task binary
 uv run python scripts/10_export_dashboard.py
 ```
 
-Reload `UI/index.html`. Check figure captions, chart/table toggles, any filters,
-and light/dark themes. Select Explore filters before printing; the printed slice
-note and metrics preserve those selections. Choose **Print main presentation**
-or **Print main + appendix**, then Print / Save PDF (or File → Print). Printing
-uses light colors and restores your prior theme afterward. Editing controls are
-hidden, and section headers begin new landscape pages. Appendix stays visible
-on screen even when excluded from printing.
+Reload `presentation/index.html`. Check figure captions, chart/table toggles and
+filters. The presentation always uses light mode. Select Explore filters before
+printing; the printed slice note and metrics preserve those selections. Use the
+browser's File → Print / Save PDF. All enabled sections, including the appendix,
+are printed. Controls are hidden and section headers begin new landscape pages.
 
 A section can span several PDF pages. Long sections flow naturally; no CSS page
 break can guarantee a one-page fit. Review actual print preview with your paper
@@ -169,8 +166,8 @@ disabled in the print dialog.
 ## Focused verification
 
 ```sh
-node --test UI/presentation/tests/metrics.test.cjs
-node UI/presentation/tests/browser.cjs /tmp/presentation-verification
+node --test presentation/tests/metrics.test.cjs
+node presentation/tests/browser.cjs /tmp/presentation-verification
 cd UI && npm test
 ```
 
@@ -178,7 +175,7 @@ Use Node 22+ with TypeScript stripping support (verified on Node 26). The browse
 check requires `playwright` resolvable in the test environment and installed
 Google Chrome; it is an optional test dependency, not required to open the page.
 It captures a full screen image and main/appendix PDFs, tests section failures,
-registration/config, chart lifecycle, theme, filters and offline rendering.
+registration/config, chart lifecycle, light mode, filters and offline rendering.
 No Next.js dependency or package configuration is changed for these checks.
 See `VERIFICATION.md` for baseline and staged results, including the pre-existing
 rounded-export metric failure; its tolerance remains unchanged.

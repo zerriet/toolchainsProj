@@ -1,4 +1,4 @@
-// Ordinary scripts, ordered explicitly in ../index.html. No local fetch/import.
+// Ordinary scripts, ordered explicitly in index.html. No local fetch/import.
 window.Presentation = {};
 window.Presentation.config = {
   sections: [
@@ -20,11 +20,10 @@ window.Presentation.config = {
     { id: "example-custom", presenter: "", minutes: 0, enabled: false, placement: "appendix" },
     { id: "example", presenter: "", minutes: 0, enabled: false, placement: "appendix" },
   ],
-  printAppendix: false,
   // Loaded as ordinary scripts, sequentially after the built-in sections.
   contributions: [
-    { script: "presentation/contributions/example.js", style: "presentation/contributions/example.css" },
-    { script: "presentation/contributions/xinran-results.js", style: "presentation/contributions/xinran-results.css" },
+    { script: "contributions/example.js", style: "contributions/example.css" },
+    { script: "contributions/xinran-results.js", style: "contributions/xinran-results.css" },
   ],
 };
 
