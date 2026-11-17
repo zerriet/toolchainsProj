@@ -10,6 +10,7 @@ import { ChartTooltip, axisProps, gridProps } from "@/components/ChartTooltip";
 import { type SummaryRow, useData } from "@/lib/data";
 import { fixed, signed } from "@/lib/format";
 import { FAMILY, LEAKY, TIERS, modelLabel } from "@/lib/models";
+import { useNarrow } from "@/lib/useNarrow";
 import { niceAxis } from "@/lib/scale";
 
 type Metric = "roc_auc" | "pr_auc" | "brier" | "log_loss";
@@ -25,23 +26,24 @@ const dot = (color: string) => ({ r: 4, fill: color, stroke: "var(--surface-1)",
 export default function Tiers() {
   const summary = useData<SummaryRow[]>("summary_binary.json");
   const [metric, setMetric] = useState<Metric>("roc_auc");
+  const narrow = useNarrow();
   if (!summary.data) return <Status error={summary.error} />;
 
   const rows = summary.data;
   const get = (model: string) => rows.find((r) => r.model === model);
   const baseline = get("baseline");
   const tierRows = TIERS.map((tier) => ({
-    tier: tier.label,
+    tier: narrow ? tier.short : tier.label,
     hgb: get(`hgb__${tier.key}`)?.[metric] ?? null,
     lr: get(`lr__${tier.key}`)?.[metric] ?? null,
   }));
   const gains = TIERS.map((tier, index) => {
     const current = get(`hgb__${tier.key}`)?.roc_auc ?? 0;
     const previous = index === 0 ? baseline?.roc_auc ?? 0 : get(`hgb__${TIERS[index - 1].key}`)?.roc_auc ?? 0;
-    return { tier: tier.label, gain: current - previous };
+    return { tier: narrow ? tier.short : tier.label, gain: current - previous };
   });
   const morning = TIERS.map((tier) => ({
-    tier: tier.label,
+    tier: narrow ? tier.short : tier.label,
     before: get(`hgb__${tier.key}`)?.roc_auc_before_9am ?? null,
     after: get(`hgb__${tier.key}`)?.roc_auc_after_9am ?? null,
   }));
@@ -86,7 +88,7 @@ export default function Tiers() {
         <ResponsiveContainer width="100%" height={300}>
           <LineChart data={tierRows} margin={{ top: 8, right: 24, left: 0, bottom: 0 }}>
             <CartesianGrid {...gridProps} />
-            <XAxis dataKey="tier" {...axisProps} padding={{ left: 40, right: 40 }} />
+            <XAxis dataKey="tier" interval={0} {...axisProps} padding={narrow ? { left: 24, right: 24 } : { left: 40, right: 40 }} />
             <YAxis {...axisProps} width={48} domain={mainAxis.domain} ticks={mainAxis.ticks} tickFormatter={mainAxis.format} />
             <Tooltip cursor={{ stroke: "var(--axis)" }} content={(props) => <ChartTooltip {...props} />} />
             {baseline && (
@@ -115,7 +117,7 @@ export default function Tiers() {
           <ResponsiveContainer width="100%" height={260}>
             <BarChart data={gains} margin={{ top: 20, right: 8, left: 0, bottom: 0 }}>
               <CartesianGrid {...gridProps} />
-              <XAxis dataKey="tier" {...axisProps} />
+              <XAxis dataKey="tier" interval={0} {...axisProps} />
               <YAxis {...axisProps} width={48} domain={gainAxis.domain} ticks={gainAxis.ticks} tickFormatter={gainAxis.format} />
               <Tooltip cursor={{ fill: "var(--wash)" }} content={(props) => <ChartTooltip {...props} formatValue={(v) => signed(v)} />} />
               <Bar isAnimationActive={false} dataKey="gain" name="ROC-AUC gain" fill="var(--series-1)" radius={[4, 4, 0, 0]} maxBarSize={24}>
@@ -146,7 +148,7 @@ export default function Tiers() {
           <ResponsiveContainer width="100%" height={260}>
             <LineChart data={morning} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
               <CartesianGrid {...gridProps} />
-              <XAxis dataKey="tier" {...axisProps} padding={{ left: 32, right: 32 }} />
+              <XAxis dataKey="tier" interval={0} {...axisProps} padding={narrow ? { left: 24, right: 24 } : { left: 32, right: 32 }} />
               <YAxis {...axisProps} width={48} domain={morningAxis.domain} ticks={morningAxis.ticks} tickFormatter={morningAxis.format} />
               <Tooltip cursor={{ stroke: "var(--axis)" }} content={(props) => <ChartTooltip {...props} />} />
               <Line isAnimationActive={false} dataKey="after" name="09:00 and later" stroke="var(--ordinal-3)" strokeWidth={2} dot={dot("var(--ordinal-3)")} />

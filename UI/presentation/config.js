@@ -16,6 +16,8 @@ window.Presentation.config = {
     { id: "llm", presenter: "", minutes: 1, enabled: false, placement: "main" },
     // Live demo slot, right after the results.
     { id: "explore", presenter: "", minutes: 2, enabled: true, placement: "main" },
+    // Closing slide shown during questions: QR code for the public dashboard.
+    { id: "dashboard", presenter: "", minutes: 0, enabled: true, placement: "main" },
     { id: "over-time", presenter: "", minutes: 2, enabled: true, placement: "appendix" },
     { id: "example-custom", presenter: "", minutes: 0, enabled: false, placement: "appendix" },
     { id: "example", presenter: "", minutes: 0, enabled: false, placement: "appendix" },
@@ -25,6 +27,7 @@ window.Presentation.config = {
   contributions: [
     { script: "presentation/contributions/example.js", style: "presentation/contributions/example.css" },
     { script: "presentation/contributions/xinran-results.js", style: "presentation/contributions/xinran-results.css" },
+    { script: "presentation/contributions/dashboard-qr.js", style: "presentation/contributions/dashboard-qr.css" },
   ],
 };
 
@@ -37,6 +40,7 @@ Presentation.presets = {
     { id: "xr-tiers", presenter: "Xinran", minutes: 0.75, enabled: true, placement: "main" },
     { id: "xr-classes", presenter: "Xinran", minutes: 0.5, enabled: true, placement: "main" },
     { id: "xr-llm", presenter: "Xinran", minutes: 0.75, enabled: true, placement: "main" },
+    { id: "dashboard", presenter: "", minutes: 0, enabled: true, placement: "main" },
     { id: "considerations", presenter: "", minutes: 2, enabled: true, placement: "appendix" },
     { id: "selection", presenter: "", minutes: 2, enabled: true, placement: "appendix" },
     { id: "explore", presenter: "", minutes: 2, enabled: true, placement: "appendix" },

@@ -11,7 +11,12 @@ export interface Meta {
   test_months: [string, string];
   n_months: number;
   models: string[];
-  available: Record<"binary" | "selection" | "pipeline" | "llm", boolean>;
+  available: Partial<Record<"binary" | "selection" | "pipeline" | "mlp" | "llm" | "llm_multiclass" | "summary_multiclass", boolean>>;
+  cohort?: { sha256: string; n_flights: number; test_months: string[] };
+  unified?: boolean;
+  public?: boolean;
+  /** "pending" until full-cohort LLM inference has finished for both tasks. */
+  llm_status?: "complete" | "pending";
 }
 
 export interface Flights {
@@ -94,14 +99,43 @@ export interface LlmRow {
   k: number | null;
   sec_per_pred: number | null;
   unparsed: number | null;
+  d_roc_auc_vs_hgb_lo?: number | null;
+  d_roc_auc_vs_hgb_hi?: number | null;
 }
 
-export interface Llm {
+/** Multiclass LLM summary rows: ROC-AUC for 60+ and 15+ min late, with day-bootstrap CIs. */
+export type LlmMulticlassRow = Pick<LlmRow, "model" | "n" | "llm_model" | "think" | "k"> & Record<string, number | string | null>;
+
+export interface Llm<Row = LlmRow> {
   source: string;
   test_run: boolean;
-  summary: LlmRow[];
-  config: Record<string, unknown>;
+  summary: Row[];
+  config: Record<string, unknown> & { all_test_flights?: boolean };
+  cohort?: { sha256: string; n_flights: number };
 }
+
+/** One-filter slices pre-computed by 10_export_dashboard.py --public (the hosted site). */
+export interface ExploreSlice {
+  dimension: "all" | "month" | "carrier" | "hour" | "inbound" | "weather" | "first_flight";
+  value: string;
+  n: number;
+  late: number;
+  metrics?: Record<string, { roc_auc: number | null; pr_auc: number | null; brier: number; log_loss: number }>;
+  roc?: Record<string, Array<[number, number]>>;
+  calibration?: Record<string, Array<[number, number, number]>>;
+}
+
+export interface ExploreSlices {
+  min_flights: number;
+  min_late: number;
+  total: number;
+  models: string[];
+  carriers: Record<string, number>;
+  slices: ExploreSlice[];
+}
+
+// Set at build time by `npm run build:public`; inlined into the bundle.
+export const PUBLIC_SITE = process.env.NEXT_PUBLIC_SITE_MODE === "public";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const cache = new Map<string, Promise<unknown>>();

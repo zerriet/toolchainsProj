@@ -36,7 +36,7 @@ execFileSync(process.execPath, [path.join(__dirname, 'runtime-browser.cjs'), pat
       return page;
     }
     const page = await open();
-    const expected = ['problem', 'approach', 'considerations', 'selection', 'xr-models', 'xr-tiers', 'xr-classes', 'xr-llm', 'explore', 'over-time'];
+    const expected = ['problem', 'approach', 'considerations', 'selection', 'xr-models', 'xr-tiers', 'xr-classes', 'xr-llm', 'explore', 'dashboard', 'over-time'];
     assert.deepEqual(await page.locator('section.slide').evaluateAll(nodes => nodes.map(n => n.id)), expected);
     assert.equal(await page.locator('#overview, #tiers, #llm').count(), 0);
     assert.equal(await page.locator('.section-error').count(), 0);

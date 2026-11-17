@@ -7,3 +7,4 @@
 
 # Generated dashboard exports are also covered by the root data/ rule.
 /public/data/
+/public-export/
