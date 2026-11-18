@@ -520,5 +520,8 @@ Later round: 6 validation gates, 7 SHA256 and DuckDB reports, 8 extra tiers,
 - *Verified live:* both QR links, deck filters (e.g. carrier WN), no console
   errors; `flights.json` 200 in the deck only. PDF (20 pages) refreshed for
   submission.
+- *QR hover:* the "Full result dashboard" block's QR enlarges 2.6× on hover or
+  keyboard focus (144 → 374 px) so the room can scan it; no effect in print;
+  respects reduced-motion settings.
 - *Credit:* the deck and its floating QR design remain Charlie Chan's work
   (R28); these are integration changes.
