@@ -1,8 +1,10 @@
 // Build the Astro presentation deck (Charlie's, ../presentation) for /presentation/ on the
-// public site. Hosted mode hides the per-flight Explore filters; the per-flight file the
-// worker would fetch is removed here and refused by finish-public-build.mjs.
+// public site, with its interactive Explore and per-flight flights.json (team decision,
+// 2026-11-17; no flight IDs). Set DECK_HOSTED_AGGREGATES=1 to hide the filters and drop it.
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, rmSync } from "node:fs";
+
+const aggregatesOnly = process.env.DECK_HOSTED_AGGREGATES === "1";
 import { join } from "node:path";
 
 const ui = new URL("..", import.meta.url).pathname;
@@ -14,8 +16,10 @@ if (!existsSync(join(deck, "node_modules"))) {
 }
 rmSync(target, { recursive: true, force: true });
 execFileSync("npx", ["astro", "build", "--outDir", target], {
-  cwd: deck, stdio: "inherit", env: { ...process.env, DECK_BASE: "/presentation", PUBLIC_DECK_HOSTED: "1" },
+  cwd: deck, stdio: "inherit", env: { ...process.env, DECK_BASE: "/presentation", PUBLIC_DECK_HOSTED: aggregatesOnly ? "1" : "0" },
 });
-const assets = join(target, "_astro");
-for (const name of readdirSync(assets).filter((n) => /^flights-.*\.json$/.test(n))) rmSync(join(assets, name));
-console.log("presentation deck added at out/presentation/ (no per-flight data)");
+if (aggregatesOnly) {
+  const assets = join(target, "_astro");
+  for (const name of readdirSync(assets).filter((n) => /^flights-.*\.json$/.test(n))) rmSync(join(assets, name));
+}
+console.log(`presentation deck added at out/presentation/ (${aggregatesOnly ? "aggregates only" : "with interactive Explore"})`);

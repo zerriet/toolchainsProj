@@ -27,7 +27,8 @@ const bytes = all.reduce((total, path) => total + statSync(path).size, 0);
 for (const banned of ["flights_binary.json", "data.js"]) {
   if (all.some((path) => path.endsWith(`/data/${banned}`))) fail(`out/data/${banned} must not be published`);
 }
-if (all.some((path) => /\/_astro\/flights-[^/]*\.json$/.test(path))) fail("the presentation deck's per-flight file must not be published");
+// The deck's flights.json (no IDs) is published by team decision; it may only live in the deck.
+if (all.some((path) => /flights-[^/]*\.json$/.test(path) && !path.includes("/presentation/_astro/"))) fail("per-flight data outside the presentation deck");
 const home = root.split("/").slice(0, 3).join("/"); // e.g. /Users/name
 for (const path of all.filter((p) => /\.(json|html|js|txt)$/.test(p))) {
   const text = readFileSync(path, "utf8");
@@ -36,5 +37,5 @@ for (const path of all.filter((p) => /\.(json|html|js|txt)$/.test(p))) {
 }
 const meta = JSON.parse(readFileSync(join(out, "data", "meta.json"), "utf8"));
 if (!meta.public) fail("out/data/meta.json was not written by the public export");
-if (bytes > 8e6) fail(`site is ${(bytes / 1e6).toFixed(1)} MB; expected well under 8 MB`);
-console.log(`public build ready: ${all.length} files, ${(bytes / 1e6).toFixed(2)} MB, aggregates only (LLM ${meta.llm_status})`);
+if (bytes > 14e6) fail(`site is ${(bytes / 1e6).toFixed(1)} MB; expected under 14 MB`);
+console.log(`public build ready: ${all.length} files, ${(bytes / 1e6).toFixed(2)} MB, dashboard data aggregates only; deck Explore includes its flights file (LLM ${meta.llm_status})`);

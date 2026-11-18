@@ -1,15 +1,22 @@
 ---
 import "../styles/presentation-chrome.css";
 const base = import.meta.env.BASE_URL.endsWith("/") ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
-const qrSrc = `${base}images/dashboard-qr.png`;
+const site = "https://ashy-smoke-0a5d3e200.3.azurestaticapps.net";
 ---
 <footer class="site-footer">
   <div><strong>PIT Departure Delays</strong><p>Team 17 · Predicting departure delays two hours ahead.</p></div>
   <span class="footer-note">Built with BTS flight records and ASOS weather data.</span>
 </footer>
-<aside class="follow-along-stack" aria-label="Explore the results on your phone">
-  <a href="https://ashy-smoke-0a5d3e200.3.azurestaticapps.net" target="_blank" rel="noopener noreferrer">
-    <img class="qr-placeholder" src={qrSrc} width="112" height="112" alt="QR code linking to the results dashboard" />
+<!-- Desktop only, hidden in print: left = interactive dashboard, right = this presentation. -->
+<aside class="follow-along-stack follow-along-left" aria-label="Open the interactive dashboard">
+  <a href={site} target="_blank" rel="noopener noreferrer">
+    <img class="qr-placeholder" src={`${base}images/dashboard-qr.png`} width="112" height="112" alt="QR code linking to the interactive results dashboard" />
   </a>
-  <div><strong>Explore the results</strong><span class="presentation-address">ashy-smoke-0a5d3e200.3.azurestaticapps.net</span></div>
+  <div><strong>Interactive dashboard</strong><span class="presentation-address">ashy-smoke-0a5d3e200.3.azurestaticapps.net</span></div>
+</aside>
+<aside class="follow-along-stack" aria-label="Follow along with this presentation">
+  <a href={`${site}/presentation/`} target="_blank" rel="noopener noreferrer">
+    <img class="qr-placeholder" src={`${base}images/presentation-qr.png`} width="112" height="112" alt="QR code linking to this presentation" />
+  </a>
+  <div><strong>Follow along</strong><span class="presentation-address">…azurestaticapps.net/presentation</span></div>
 </aside>

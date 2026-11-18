@@ -493,3 +493,32 @@ Later round: 6 validation gates, 7 SHA256 and DuckDB reports, 8 extra tiers,
   Static Web Apps authentication (invited team role) or a paid password-protected
   plan; not done.
 - *Commit:* "Serve the presentation deck as a tab of the public dashboard" on `feat/astro-deck`.
+
+### R30 — 2026-11-17 — Mark (with Claude) — deck QR codes, per-flight Explore online, wording fixes
+
+- *Team decisions:* per-flight `flights.json` may be public (no flight IDs);
+  the HTML deck stays as the fallback at `UI/presentation/`; PR route is our
+  integrated branch → `feature/dashboard-html` → `main`, replacing PR #9;
+  PRs go up after the 60+ min run completes. The team accepts the
+  exploratory-sample disclaimer on the LLM slide.
+- *Deck Explore online:* the hosted deck (`/presentation/`) keeps its
+  interactive filters and ships its `flights.json` (date, hour, carrier,
+  inbound status, weather, outcome, probabilities; no IDs). The dashboard's
+  own Explore is unchanged (pre-computed slices). `finish-public-build.mjs`
+  still refuses per-flight data outside the deck and any flight IDs; size cap
+  14 MB (site 9.9 MB). `DECK_HOSTED_AGGREGATES=1` restores the
+  aggregates-only deck (R29 behaviour).
+- *QR codes (Charlie's floating panels):* bottom right → this presentation
+  (`/presentation/`, new `presentation-qr.png`); bottom left → the
+  interactive dashboard. Compact, wide desktop screens only (≥ 1400 px),
+  hidden in print, so they no longer cover slide text.
+- *Wording, sections 1–2 (no spelling errors found; no hidden characters):*
+  title dash "— Group 17"; "Jan 2025 to Aug 2026" (was "Jan 25 to Aug 26",
+  which reads as day numbers); the "Models compared" tile now names the MLP
+  check and "a local LLM". The Datasets slide's runway and temperature claims
+  were checked against `src/data_preparation/features.py`.
+- *Verified live:* both QR links, deck filters (e.g. carrier WN), no console
+  errors; `flights.json` 200 in the deck only. PDF (20 pages) refreshed for
+  submission.
+- *Credit:* the deck and its floating QR design remain Charlie Chan's work
+  (R28); these are integration changes.
