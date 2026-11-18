@@ -1,0 +1,328 @@
+<section class="slide appendix" id="over-time">
+  <header>
+    <div class="kicker">13 · Over time</div>
+    <h2 class="title">Month by month</h2>
+    <p class="lede">
+      Each test month is predicted by models trained on every earlier month
+      whose labels were already known (rolling origin, expanding window). The
+      spread across months is the honest error bar.
+    </p>
+    <div class="section-meta">Appendix</div>
+  </header>
+  <div class="controls">
+    <label>
+      Metric
+      <select>
+        <option value="roc_auc" selected="">
+          ROC-AUC
+        </option>
+        <option value="pr_auc">PR-AUC</option>
+        <option value="brier">Brier score (lower is better)</option>
+        <option value="log_loss">Log loss (lower is better)</option>
+      </select>
+    </label>
+  </div>
+  <figure class="card box">
+    <figcaption>
+      <div>
+        <h3>ROC-AUC per test month</h3>
+      </div>
+      <button class="toggle" type="button">
+        Show table
+      </button>
+    </figcaption>
+    <ul class="legend">
+      <li>
+        <span class="key" style="background: var(--series-1);"></span>Boosted
+        trees, all tiers
+      </li>
+      <li>
+        <span class="key" style="background: var(--series-2);"></span>Logistic
+        regression, all tiers
+      </li>
+      <li>
+        <span class="key" style="background: var(--muted);"></span>Hour ×
+        carrier baseline
+      </li>
+    </ul>
+    <div class="chart" style="height: 320px;">
+      <canvas
+        data-chart="over-time-0"
+        aria-label="Month by month"
+        role="img"
+      ></canvas>
+    </div>
+    <div style="display: none;">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Month</th>
+              <th class="num">Boosted trees, all tiers</th>
+              <th class="num">Logistic regression, all tiers</th>
+              <th class="num">Hour × carrier baseline</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Jan 25</td>
+              <td class="num">0.773</td>
+              <td class="num">0.736</td>
+              <td class="num">0.625</td>
+            </tr>
+            <tr>
+              <td>Feb 25</td>
+              <td class="num">0.816</td>
+              <td class="num">0.766</td>
+              <td class="num">0.650</td>
+            </tr>
+            <tr>
+              <td>Mar 25</td>
+              <td class="num">0.842</td>
+              <td class="num">0.805</td>
+              <td class="num">0.713</td>
+            </tr>
+            <tr>
+              <td>Apr 25</td>
+              <td class="num">0.800</td>
+              <td class="num">0.769</td>
+              <td class="num">0.678</td>
+            </tr>
+            <tr>
+              <td>May 25</td>
+              <td class="num">0.806</td>
+              <td class="num">0.780</td>
+              <td class="num">0.711</td>
+            </tr>
+            <tr>
+              <td>Jun 25</td>
+              <td class="num">0.854</td>
+              <td class="num">0.818</td>
+              <td class="num">0.751</td>
+            </tr>
+            <tr>
+              <td>Jul 25</td>
+              <td class="num">0.828</td>
+              <td class="num">0.802</td>
+              <td class="num">0.740</td>
+            </tr>
+            <tr>
+              <td>Aug 25</td>
+              <td class="num">0.811</td>
+              <td class="num">0.776</td>
+              <td class="num">0.709</td>
+            </tr>
+            <tr>
+              <td>Sep 25</td>
+              <td class="num">0.812</td>
+              <td class="num">0.783</td>
+              <td class="num">0.692</td>
+            </tr>
+            <tr>
+              <td>Oct 25</td>
+              <td class="num">0.824</td>
+              <td class="num">0.792</td>
+              <td class="num">0.722</td>
+            </tr>
+            <tr>
+              <td>Nov 25</td>
+              <td class="num">0.833</td>
+              <td class="num">0.789</td>
+              <td class="num">0.699</td>
+            </tr>
+            <tr>
+              <td>Dec 25</td>
+              <td class="num">0.820</td>
+              <td class="num">0.784</td>
+              <td class="num">0.672</td>
+            </tr>
+            <tr>
+              <td>Jan 26</td>
+              <td class="num">0.826</td>
+              <td class="num">0.774</td>
+              <td class="num">0.660</td>
+            </tr>
+            <tr>
+              <td>Feb 26</td>
+              <td class="num">0.825</td>
+              <td class="num">0.778</td>
+              <td class="num">0.713</td>
+            </tr>
+            <tr>
+              <td>Mar 26</td>
+              <td class="num">0.830</td>
+              <td class="num">0.805</td>
+              <td class="num">0.722</td>
+            </tr>
+            <tr>
+              <td>Apr 26</td>
+              <td class="num">0.811</td>
+              <td class="num">0.775</td>
+              <td class="num">0.707</td>
+            </tr>
+            <tr>
+              <td>May 26</td>
+              <td class="num">0.848</td>
+              <td class="num">0.811</td>
+              <td class="num">0.743</td>
+            </tr>
+            <tr>
+              <td>Jun 26</td>
+              <td class="num">0.850</td>
+              <td class="num">0.810</td>
+              <td class="num">0.742</td>
+            </tr>
+            <tr>
+              <td>Jul 26</td>
+              <td class="num">0.845</td>
+              <td class="num">0.803</td>
+              <td class="num">0.750</td>
+            </tr>
+            <tr>
+              <td>Aug 26</td>
+              <td class="num">0.826</td>
+              <td class="num">0.780</td>
+              <td class="num">0.717</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </figure>
+  <figure class="card box">
+    <figcaption>
+      <div>
+        <h3>Share of test flights departing 15+ minutes late</h3>
+        <p class="sub">
+          Context for the chart above: summer storms and holiday peaks raise the
+          late share.
+        </p>
+      </div>
+      <button class="toggle" type="button">
+        Show table
+      </button>
+    </figcaption>
+    <div class="chart" style="height: 220px;">
+      <canvas
+        data-chart="over-time-1"
+        aria-label="Month by month"
+        role="img"
+      ></canvas>
+    </div>
+    <div style="display: none;">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Month</th>
+              <th class="num">Flights</th>
+              <th class="num">Late share</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Jan 25</td>
+              <td class="num">3,004</td>
+              <td class="num">14.6%</td>
+            </tr>
+            <tr>
+              <td>Feb 25</td>
+              <td class="num">2,887</td>
+              <td class="num">16.3%</td>
+            </tr>
+            <tr>
+              <td>Mar 25</td>
+              <td class="num">3,524</td>
+              <td class="num">14.6%</td>
+            </tr>
+            <tr>
+              <td>Apr 25</td>
+              <td class="num">3,651</td>
+              <td class="num">14.0%</td>
+            </tr>
+            <tr>
+              <td>May 25</td>
+              <td class="num">3,748</td>
+              <td class="num">17.0%</td>
+            </tr>
+            <tr>
+              <td>Jun 25</td>
+              <td class="num">3,773</td>
+              <td class="num">22.6%</td>
+            </tr>
+            <tr>
+              <td>Jul 25</td>
+              <td class="num">3,828</td>
+              <td class="num">22.0%</td>
+            </tr>
+            <tr>
+              <td>Aug 25</td>
+              <td class="num">3,795</td>
+              <td class="num">17.1%</td>
+            </tr>
+            <tr>
+              <td>Sep 25</td>
+              <td class="num">3,648</td>
+              <td class="num">13.1%</td>
+            </tr>
+            <tr>
+              <td>Oct 25</td>
+              <td class="num">3,819</td>
+              <td class="num">15.7%</td>
+            </tr>
+            <tr>
+              <td>Nov 25</td>
+              <td class="num">3,448</td>
+              <td class="num">15.2%</td>
+            </tr>
+            <tr>
+              <td>Dec 25</td>
+              <td class="num">3,422</td>
+              <td class="num">21.9%</td>
+            </tr>
+            <tr>
+              <td>Jan 26</td>
+              <td class="num">2,912</td>
+              <td class="num">17.2%</td>
+            </tr>
+            <tr>
+              <td>Feb 26</td>
+              <td class="num">2,864</td>
+              <td class="num">14.6%</td>
+            </tr>
+            <tr>
+              <td>Mar 26</td>
+              <td class="num">3,335</td>
+              <td class="num">22.2%</td>
+            </tr>
+            <tr>
+              <td>Apr 26</td>
+              <td class="num">3,513</td>
+              <td class="num">14.5%</td>
+            </tr>
+            <tr>
+              <td>May 26</td>
+              <td class="num">3,748</td>
+              <td class="num">15.9%</td>
+            </tr>
+            <tr>
+              <td>Jun 26</td>
+              <td class="num">3,751</td>
+              <td class="num">19.9%</td>
+            </tr>
+            <tr>
+              <td>Jul 26</td>
+              <td class="num">3,759</td>
+              <td class="num">24.3%</td>
+            </tr>
+            <tr>
+              <td>Aug 26</td>
+              <td class="num">3,626</td>
+              <td class="num">24.9%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </figure>
+</section>

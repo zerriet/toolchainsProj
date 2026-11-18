@@ -97,3 +97,42 @@ larger models need tens of GB of disk and memory.
 
 Observations from the first full local run, and the fixes they led to, are in
 [observationTestRunReport.md](./observationTestRunReport.md).
+
+### One synchronized evaluation cohort (2025-01 through 2026-08)
+
+To avoid mixing local 12-month runs, historical report values and sampled LLM
+results, the synchronized workflow checks exact flight identities and observed
+outcomes across binary, multiclass, the three-seed MLP and both LLM tasks:
+
+```bash
+uv run python scripts/11_sync_results.py
+# Resume the same run after an interruption; completed stages are recorded.
+uv run python scripts/11_sync_results.py --resume
+```
+
+This downloads/prepares the complete input range, selects settings on 2024 only,
+evaluates 20 test months, and runs the installed `gemma4:26b` model with **zero
+examples, thinking off, on every test flight** for each task. It does not search
+LLM settings on the test cohort. Both LLM runs can take many hours; replies are
+saved per flight, and resume rejects a changed dataset, prompt, model digest or
+inference configuration. Keep Ollama running and the computer awake.
+
+Progress and logs are in `results/synchronized/status.json` and
+`results/synchronized/*.log`. Sampled legacy LLM outputs are archived before a
+new full-cohort run. The trained-model export marks LLM results pending until
+they finish; historical/sample figures are not substituted. The final stage
+runs `scripts/12_verify_results.py` and writes the verified tracked summaries to
+`docs/modeling/CURRENT_RESULTS.json` and `CURRENT_RESULTS.md`. Raw data and
+per-flight predictions remain ignored by Git. Do not describe a pending run as
+complete or manually edit the generated scores.
+
+For a manual final refresh after all inference completes:
+
+```bash
+uv run python scripts/10_export_dashboard.py --unified
+uv run python scripts/12_verify_results.py
+```
+
+Exports preserve probability precision; existing metric-test tolerances are
+unchanged. A missing month, different flight ID/outcome, partial MLP/LLM result,
+or subset comparison blocks publication rather than silently changing samples.

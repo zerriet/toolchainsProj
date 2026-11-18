@@ -11,7 +11,8 @@
     "build": "next build",
     "start": "npx serve out",
     "typecheck": "tsc --noEmit",
-    "test": "node --test lib/*.test.ts"
+    "test": "node --test lib/*.test.ts",
+    "build:public": "NEXT_PUBLIC_SITE_MODE=public next build && node scripts/add-presentation.mjs && node scripts/finish-public-build.mjs"
   },
   "dependencies": {
     "next": "16.4.6",

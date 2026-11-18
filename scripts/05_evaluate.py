@@ -29,6 +29,7 @@ if not __package__:
 
 from src.dataset import tier_columns
 from src.ml_model.baselines import hour_carrier_baseline
+from src.ml_model.cohort import require_months, write as write_cohort
 from src.ml_model.folds import load_table, monthly_folds
 from src.ml_model.metrics import day_bootstrap, scores
 from src.ml_model.models import make_hgb, make_lr
@@ -62,7 +63,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--task", choices=("binary", "multiclass"), required=True)
     ap.add_argument("--first", default="2025-01")
-    ap.add_argument("--last", default="2026-12", help="last test month (clipped to the data)")
+    ap.add_argument("--last", default="2026-08", help="last test month; missing months are an error")
     ap.add_argument("--n-boot", type=int, default=200)
     ap.add_argument("--jobs", type=int, default=None,
                     help="parallel workers (default: sized to this machine and the number of folds)")
@@ -75,6 +76,7 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     df = load_table()
+    require_months(df, args.first, args.last)
     folds = monthly_folds(df, args.first, args.last)
     y_all = make_labels(df[TARGET].to_numpy(), args.task)
     print(f"{args.task}: {len(folds)} test months {folds[0].test_month} .. {folds[-1].test_month}; "
@@ -90,12 +92,13 @@ def main() -> None:
     test_idx = np.concatenate([f.test_index for f, _ in results])
     models = list(results[0][1])
     probs = {m: np.vstack([o[m] for _, o in results]) for m in models}
-    pred = df.loc[test_idx, ["FlightDate", "month_start", "sched_hour_local", TARGET]].copy()
+    pred = df.loc[test_idx, ["flight_id", "FlightDate", "month_start", "sched_hour_local", TARGET]].copy()
     pred["y"] = y_all[test_idx]
     for m in models:
         for c in range(probs[m].shape[1]):
             pred[f"{m}__p{c}"] = probs[m][:, c]
     pred.to_parquet(out_dir / "predictions.parquet")
+    write_cohort(out_dir / "cohort.json", pred)
 
     y = pred["y"].to_numpy()
     days = pred["FlightDate"].astype(str).to_numpy()

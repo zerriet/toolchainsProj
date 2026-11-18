@@ -1,0 +1,67 @@
+---
+import "../styles/presentation.css";
+import Problem from "../components/sections/Problem.astro";
+import Datasets from "../components/sections/Datasets.astro";
+import Workstreams from "../components/sections/Workstreams.astro";
+import Infrastructure from "../components/sections/Infrastructure.astro";
+import DataPreparation from "../components/sections/DataPreparation.astro";
+import Baselines from "../components/sections/Baselines.astro";
+import MachineLearning from "../components/sections/MachineLearning.astro";
+import DashboardLink from "../components/DashboardLink.astro";
+import PresentationChrome from "../components/PresentationChrome.astro";
+import Models from "../components/sections/Models.astro";
+import Tiers from "../components/sections/Tiers.astro";
+import Classes from "../components/sections/Classes.astro";
+import Llm from "../components/sections/Llm.astro";
+import Explore from "../components/sections/Explore.astro";
+import OverTime from "../components/sections/OverTime.astro";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PIT Departure Delays</title>
+    <meta
+      name="description"
+      content="Team 17: predicting PIT departure delays two hours ahead. One scrolling page that prints to a single PDF."
+    />
+    <noscript>
+      <style is:global>
+        .chart,
+        .legend,
+        button.toggle {
+          display: none !important;
+        }
+        figure.card > div:has(> .table-wrap) {
+          display: block !important;
+        }
+      </style>
+    </noscript>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <main id="app">
+      <Problem />
+      <Datasets />
+      <Workstreams />
+      <Infrastructure />
+      <DataPreparation />
+      <Baselines />
+      <MachineLearning />
+      <Models />
+      <Tiers />
+      <Classes />
+      <Llm />
+      <Explore />
+      <OverTime />
+      <!-- Closing call to action: scan or open the interactive dashboard. -->
+      <DashboardLink />
+    </main>
+    <PresentationChrome />
+    <script>
+      import "../scripts/presentation.js";
+    </script>
+  </body>
+</html>

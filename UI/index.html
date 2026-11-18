@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PIT Departure Delays</title>
+<meta name="description" content="Team 17: predicting PIT departure delays two hours ahead. One scrolling page that prints to a single PDF.">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<!-- Written by scripts/10_export_dashboard.py; a plain script so the page also opens from file://. -->
+<script src="public/data/data.js"></script>
+<link rel="stylesheet" href="presentation/shared/styles.css">
+</head>
+<body>
+<main id="app"></main>
+<script src="presentation/config.js"></script>
+<script src="presentation/shared/metrics.js"></script>
+<script src="presentation/shared/components.js"></script>
+<script src="presentation/runtime.js"></script>
+<script src="presentation/sections/problem.js"></script>
+<script src="presentation/sections/approach.js"></script>
+<script src="presentation/sections/considerations.js"></script>
+<script src="presentation/sections/selection.js"></script>
+<script src="presentation/sections/overview.js"></script>
+<script src="presentation/sections/tiers.js"></script>
+<script src="presentation/sections/over-time.js"></script>
+<script src="presentation/sections/explore.js"></script>
+<script src="presentation/sections/llm.js"></script>
+<script>Presentation.start();</script>
+</body>
+</html>

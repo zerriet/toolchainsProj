@@ -1,21 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Notice, PageHeader, Select, StatTile, Status } from "@/components/Basics";
-import { ChartCard, DataTable } from "@/components/ChartCard";
-import { ChartTooltip, axisProps, gridProps } from "@/components/ChartTooltip";
-import { type Flights, useData } from "@/lib/data";
-import { count, fixed, monthLabel, percent, signed } from "@/lib/format";
+import { Notice, PageHeader, Select, Status } from "@/components/Basics";
+import { MIN_FLIGHTS, SliceResults, buildCurves } from "@/components/SliceResults";
+import { type ExploreSlice, type ExploreSlices, type Flights, PUBLIC_SITE, useData } from "@/lib/data";
+import { count, monthLabel } from "@/lib/format";
 import { type Metrics, allMetrics, calibration, rocCurve } from "@/lib/metrics";
-import { FAMILY, HEADLINE, HEADLINE_LR, modelLabel } from "@/lib/models";
-import { niceAxis, unitAxis } from "@/lib/scale";
+import { carrierLabel } from "@/lib/models";
 
-const COMPARED = [
-  { key: HEADLINE, name: `${FAMILY.hgb.label}, all tiers`, color: FAMILY.hgb.color },
-  { key: HEADLINE_LR, name: `${FAMILY.lr.label}, all tiers`, color: FAMILY.lr.color },
-  { key: "baseline", name: FAMILY.baseline.label, color: FAMILY.baseline.color },
-];
 const HOUR_BANDS = [
   { value: "all", label: "All day" },
   { value: "early", label: "Before 09:00" },
@@ -31,7 +23,8 @@ const INBOUND = [
   { value: "not_due", label: "Not due yet" },
   { value: "none", label: "No inbound aircraft" },
 ];
-const MIN_FLIGHTS = 200;
+const WEATHER = [{ value: "all", label: "Any" }, { value: "bad", label: "Rain, snow, storm or fog" }, { value: "clear", label: "None of those" }];
+const FIRST_FLIGHT = [{ value: "all", label: "Any" }, { value: "yes", label: "Yes" }, { value: "no", label: "No" }];
 
 function inBand(hour: number, band: string): boolean {
   if (band === "early") return hour < 9;
@@ -42,6 +35,11 @@ function inBand(hour: number, band: string): boolean {
 }
 
 export default function Explore() {
+  return PUBLIC_SITE ? <PublicExplore /> : <LocalExplore />;
+}
+
+// Local: every filter combination, recomputed in the browser from each flight.
+function LocalExplore() {
   const flights = useData<Flights>("flights_binary.json");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -57,7 +55,7 @@ export default function Explore() {
     if (!flights.data) return [];
     const tally = new Map<string, number>();
     for (const c of flights.data.carrier) tally.set(c, (tally.get(c) ?? 0) + 1);
-    return [...tally.entries()].sort((a, b) => b[1] - a[1]).map(([c, n]) => ({ value: c, label: `${c} (${count(n)})` }));
+    return [...tally.entries()].sort((a, b) => b[1] - a[1]).map(([c, n]) => ({ value: c, label: `${carrierLabel(c)}, ${count(n)}` }));
   }, [flights.data]);
 
   const slice = useMemo(() => {
@@ -82,30 +80,13 @@ export default function Explore() {
       probs[model] = index.map((i) => p[i]);
       metrics[model] = allMetrics(y, probs[model]);
     }
-    return { index, y, metrics, probs };
+    const curves = index.length < MIN_FLIGHTS ? null
+      : buildCurves((key) => rocCurve(y, probs[key]), (key) => calibration(y, probs[key]));
+    return { n: index.length, late: y.reduce((a, b) => a + b, 0), metrics, curves };
   }, [flights.data, months, monthOptions, from, to, carrier, band, inbound, weather, firstFlight]);
-
-  const curves = useMemo(() => {
-    if (!slice || slice.index.length < MIN_FLIGHTS) return null;
-    const calibrationSeries = COMPARED.filter((s) => s.key !== HEADLINE_LR).map((s) => ({
-      ...s,
-      points: calibration(slice.y, slice.probs[s.key]),
-    }));
-    // One axis for both directions, so the diagonal really is "predicted = observed".
-    const axis = niceAxis(calibrationSeries.flatMap((s) => s.points.flatMap((p) => [p.predicted, p.observed])), 5, [0]);
-    return {
-      roc: COMPARED.map((s) => ({ ...s, points: rocCurve(slice.y, slice.probs[s.key]) })),
-      calibration: calibrationSeries,
-      axis,
-    };
-  }, [slice]);
 
   if (!flights.data || !slice) return <Status error={flights.error} what="per-flight results" />;
   const total = flights.data.y.length;
-  const best = slice.metrics[HEADLINE];
-  const base = slice.metrics.baseline;
-  const positives = slice.y.reduce((a, b) => a + b, 0);
-  const tooFew = slice.index.length < MIN_FLIGHTS || positives < 10;
   const reset = () => {
     setFrom(""); setTo(""); setCarrier("all"); setBand("all"); setInbound("all"); setWeather("all"); setFirstFlight("all");
   };
@@ -123,18 +104,8 @@ export default function Explore() {
         <Select label="Carrier" value={carrier} options={[{ value: "all", label: "All carriers" }, ...carrierOptions]} onChange={setCarrier} />
         <Select label="Scheduled departure" value={band} options={[...HOUR_BANDS]} onChange={setBand} />
         <Select label="Inbound aircraft at the cutoff" value={inbound} options={INBOUND} onChange={setInbound} />
-        <Select
-          label="Weather at the cutoff"
-          value={weather}
-          options={[{ value: "all", label: "Any" }, { value: "bad", label: "Rain, snow, storm or fog" }, { value: "clear", label: "None of those" }]}
-          onChange={setWeather}
-        />
-        <Select
-          label="First flight of the day"
-          value={firstFlight}
-          options={[{ value: "all", label: "Any" }, { value: "yes", label: "Yes" }, { value: "no", label: "No" }]}
-          onChange={setFirstFlight}
-        />
+        <Select label="Weather at the cutoff" value={weather} options={WEATHER} onChange={setWeather} />
+        <Select label="First flight of the day" value={firstFlight} options={FIRST_FLIGHT} onChange={setFirstFlight} />
         <button
           type="button"
           onClick={reset}
@@ -145,113 +116,84 @@ export default function Explore() {
         </button>
       </div>
 
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatTile label="Flights in this slice" value={count(slice.index.length)} hint={percent(slice.index.length / total) + " of all test flights"} />
-        <StatTile label="Departed 15+ min late" value={percent(best?.posRate)} hint={`${count(positives)} flights`} />
-        <StatTile
-          label="ROC-AUC, boosted trees (all tiers)"
-          value={fixed(best?.rocAuc)}
-          delta={
-            best?.rocAuc != null && base?.rocAuc != null
-              ? { text: `${signed(best.rocAuc - base.rocAuc)} vs baseline`, good: best.rocAuc >= base.rocAuc }
-              : null
-          }
-        />
-        <StatTile label="PR-AUC, boosted trees" value={fixed(best?.prAuc)} hint={`chance level = late share (${percent(best?.posRate)})`} />
-      </section>
+      <SliceResults total={total} n={slice.n} late={slice.late} metrics={slice.metrics} curves={slice.curves} />
+    </>
+  );
+}
 
-      {tooFew && (
-        <Notice tone="warning">
-          This slice has {count(slice.index.length)} flights ({count(positives)} late). Metrics on fewer than{" "}
-          {MIN_FLIGHTS} flights or 10 late flights are too noisy to read, so the curves are hidden.
-        </Notice>
-      )}
+// Hosted: one filter at a time, read from slices pre-computed by the export.
+// No per-flight data is published.
+const DIMENSIONS: Array<{ value: ExploreSlice["dimension"]; label: string }> = [
+  { value: "all", label: "Nothing (all test flights)" },
+  { value: "month", label: "Month" },
+  { value: "carrier", label: "Carrier" },
+  { value: "hour", label: "Scheduled departure" },
+  { value: "inbound", label: "Inbound aircraft at the cutoff" },
+  { value: "weather", label: "Weather at the cutoff" },
+  { value: "first_flight", label: "First flight of the day" },
+];
 
-      {curves && (
-        <div className="grid gap-6 md:grid-cols-2">
-          <ChartCard
-            title="ROC curves for this slice"
-            subtitle="Higher and further left is better; the diagonal is guessing."
-            legend={curves.roc.map((s) => ({ label: `${s.name} (${fixed(slice.metrics[s.key]?.rocAuc)})`, color: s.color }))}
-            table={
-              <DataTable
-                rows={curves.roc}
-                columns={[
-                  { label: "Model", value: (s) => s.name },
-                  { label: "ROC-AUC", value: (s) => fixed(slice.metrics[s.key]?.rocAuc), numeric: true },
-                  { label: "Points", value: (s) => String(s.points.length), numeric: true },
-                ]}
-              />
-            }
-          >
-            <ResponsiveContainer width="100%" height={320}>
-              <LineChart margin={{ top: 8, right: 16, left: 0, bottom: 16 }}>
-                <CartesianGrid {...gridProps} vertical />
-                <XAxis type="number" dataKey="fpr" domain={unitAxis.domain} ticks={unitAxis.ticks} {...axisProps} tickFormatter={unitAxis.format}
-                  label={{ value: "False-alarm rate", position: "insideBottom", offset: -8 }} />
-                <YAxis type="number" dataKey="tpr" domain={unitAxis.domain} ticks={unitAxis.ticks} {...axisProps} width={48} tickFormatter={unitAxis.format}
-                  label={{ value: "Late flights caught", angle: -90, position: "insideLeft", offset: 12 }} />
-                <ReferenceLine segment={[{ x: 0, y: 0 }, { x: 1, y: 1 }]} stroke="var(--axis)" />
-                <Tooltip
-                  cursor={{ stroke: "var(--axis)" }}
-                  content={(props) => <ChartTooltip {...props} formatLabel={(v) => `False-alarm rate ${Number(v).toFixed(2)}`} formatValue={(v) => `${(v * 100).toFixed(0)}% caught`} />}
-                />
-                {curves.roc.map((s) => (
-                  <Line key={s.key} data={s.points} dataKey="tpr" name={s.name} stroke={s.color} strokeWidth={2} dot={false} isAnimationActive={false} />
-                ))}
-              </LineChart>
-            </ResponsiveContainer>
-          </ChartCard>
+function valueLabel(dimension: ExploreSlice["dimension"], value: string, n: number): string {
+  const named = {
+    month: () => monthLabel(value),
+    carrier: () => carrierLabel(value),
+    hour: () => HOUR_BANDS.find((b) => b.value === value)?.label,
+    inbound: () => INBOUND.find((b) => b.value === value)?.label,
+    weather: () => WEATHER.find((b) => b.value === value)?.label,
+    first_flight: () => FIRST_FLIGHT.find((b) => b.value === value)?.label,
+    all: () => "All",
+  }[dimension]();
+  return `${named ?? value}, ${count(n)}`;
+}
 
-          <ChartCard
-            title="Calibration for this slice"
-            subtitle="Each dot is a tenth of the flights, ranked by predicted risk. On the diagonal, predictions match how often flights were late."
-            legend={curves.calibration.map((s) => ({ label: s.name, color: s.color }))}
-            table={
-              <DataTable
-                rows={curves.calibration.flatMap((s) => s.points.map((p) => ({ name: s.name, ...p })))}
-                columns={[
-                  { label: "Model", value: (r) => r.name },
-                  { label: "Mean predicted", value: (r) => percent(r.predicted), numeric: true },
-                  { label: "Observed late", value: (r) => percent(r.observed), numeric: true },
-                  { label: "Flights", value: (r) => count(r.n), numeric: true },
-                ]}
-              />
-            }
-          >
-            <ResponsiveContainer width="100%" height={320}>
-              <LineChart margin={{ top: 8, right: 16, left: 0, bottom: 16 }}>
-                <CartesianGrid {...gridProps} vertical />
-                <XAxis type="number" dataKey="predicted" domain={curves.axis.domain} ticks={curves.axis.ticks} {...axisProps} tickFormatter={(v) => percent(Number(v), 0)}
-                  label={{ value: "Predicted chance of 15+ min late", position: "insideBottom", offset: -8 }} />
-                <YAxis type="number" dataKey="observed" domain={curves.axis.domain} ticks={curves.axis.ticks} {...axisProps} width={48} tickFormatter={(v) => percent(Number(v), 0)} />
-                <ReferenceLine segment={[{ x: 0, y: 0 }, { x: 1, y: 1 }]} stroke="var(--axis)" ifOverflow="hidden" />
-                <Tooltip
-                  cursor={{ stroke: "var(--axis)" }}
-                  content={(props) => <ChartTooltip {...props} formatLabel={(v) => `Predicted ${percent(Number(v))}`} formatValue={(v) => `${percent(v)} late`} />}
-                />
-                {curves.calibration.map((s) => (
-                  <Line key={s.key} data={s.points} dataKey="observed" name={s.name} stroke={s.color} strokeWidth={2}
-                    dot={{ r: 4, fill: s.color, stroke: "var(--surface-1)", strokeWidth: 2 }} isAnimationActive={false} />
-                ))}
-              </LineChart>
-            </ResponsiveContainer>
-          </ChartCard>
-        </div>
-      )}
+function toMetrics(slice: ExploreSlice): Record<string, Metrics> {
+  return Object.fromEntries(Object.entries(slice.metrics ?? {}).map(([model, m]) => [model, {
+    n: slice.n, posRate: slice.late / slice.n, rocAuc: m.roc_auc, prAuc: m.pr_auc, brier: m.brier, logLoss: m.log_loss,
+  }]));
+}
 
-      <ChartCard title="Every model on this slice" subtitle="Leaky control rows use information from after the cutoff; they are a comparison, not a usable model.">
-        <DataTable
-          rows={Object.keys(slice.metrics)}
-          columns={[
-            { label: "Model", value: (m) => modelLabel(m) },
-            { label: "ROC-AUC", value: (m) => fixed(slice.metrics[m].rocAuc), numeric: true },
-            { label: "PR-AUC", value: (m) => fixed(slice.metrics[m].prAuc), numeric: true },
-            { label: "Brier", value: (m) => fixed(slice.metrics[m].brier), numeric: true },
-            { label: "Log loss", value: (m) => fixed(slice.metrics[m].logLoss), numeric: true },
-          ]}
-        />
-      </ChartCard>
+function PublicExplore() {
+  const data = useData<ExploreSlices>("explore_slices.json");
+  const [dimension, setDimension] = useState<ExploreSlice["dimension"]>("all");
+  const [value, setValue] = useState("all");
+
+  if (!data.data) return <Status error={data.error} what="pre-computed slices" />;
+  const { slices, total } = data.data;
+  const options = slices.filter((s) => s.dimension === dimension);
+  const slice = options.find((s) => s.value === value) ?? options[0];
+  const curves = slice.roc && slice.calibration ? buildCurves(
+    (key) => (slice.roc?.[key] ?? []).map(([fpr, tpr]) => ({ fpr, tpr })),
+    (key) => (slice.calibration?.[key] ?? []).map(([predicted, observed, n]) => ({ predicted, observed, n })),
+  ) : null;
+  const choose = (next: ExploreSlice["dimension"]) => {
+    setDimension(next);
+    setValue(slices.find((s) => s.dimension === next)?.value ?? "all");
+  };
+
+  return (
+    <>
+      <PageHeader title="Explore the test flights">
+        Pick one way to slice the {count(total)} test flights and see how each model does on that group.
+      </PageHeader>
+
+      <div className="flex flex-wrap items-end gap-3">
+        <Select label="Slice by" value={dimension} options={DIMENSIONS} onChange={choose} />
+        {dimension !== "all" && (
+          <Select
+            label="Group (flights)"
+            value={slice.value}
+            options={options.map((s) => ({ value: s.value, label: valueLabel(s.dimension, s.value, s.n) }))}
+            onChange={setValue}
+          />
+        )}
+      </div>
+
+      <Notice>
+        This public version shows one filter at a time, computed in advance from the evaluation. Flight-level
+        data is not published.
+      </Notice>
+
+      <SliceResults total={total} n={slice.n} late={slice.late} metrics={toMetrics(slice)} curves={curves} />
     </>
   );
 }

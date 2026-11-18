@@ -1,0 +1,6 @@
+.qr-layout { display: flex; align-items: center; gap: 2.5rem; flex-wrap: wrap; }
+.qr-code { width: min(26rem, 70vw); height: auto; image-rendering: pixelated; background: #fff; padding: 0.75rem; border-radius: 0.5rem; }
+.qr-text { flex: 1 1 18rem; }
+.qr-lede { font-size: 1.15rem; }
+.qr-url { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.05rem; overflow-wrap: anywhere; }
+.qr-note { color: var(--text-secondary); font-size: 0.9rem; }

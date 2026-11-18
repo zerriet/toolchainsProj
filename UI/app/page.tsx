@@ -7,6 +7,7 @@ import { ChartTooltip, axisProps } from "@/components/ChartTooltip";
 import { type Meta, type Pipeline, type SummaryRow, useData } from "@/lib/data";
 import { compact, count, fixed, percent, signed } from "@/lib/format";
 import { HEADLINE, LEAKY_HGB } from "@/lib/models";
+import { useNarrow } from "@/lib/useNarrow";
 
 // Pipeline steps shown as bars; the nationwide count is far larger, so it is
 // quoted in the subtitle instead of stretching the axis.
@@ -22,6 +23,7 @@ export default function Overview() {
   const meta = useData<Meta>("meta.json");
   const summary = useData<SummaryRow[]>("summary_binary.json");
   const pipeline = useData<Pipeline>("pipeline.json", meta.data?.available.pipeline ?? false);
+  const narrow = useNarrow();
 
   if (!meta.data || !summary.data) return <Status error={meta.error ?? summary.error} />;
   const m = meta.data;
@@ -107,7 +109,7 @@ export default function Overview() {
           <ResponsiveContainer width="100%" height={funnel.length * 44 + 30}>
             <BarChart data={funnel} layout="vertical" margin={{ left: 8, right: 64 }}>
               <XAxis type="number" hide domain={[0, "dataMax"]} />
-              <YAxis type="category" dataKey="label" width={210} {...axisProps} axisLine={false} />
+              <YAxis type="category" dataKey="label" width={narrow ? 130 : 210} {...axisProps} axisLine={false} />
               <Tooltip
                 cursor={{ fill: "var(--wash)" }}
                 content={(props) => <ChartTooltip {...props} formatValue={(v) => count(v)} />}

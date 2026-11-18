@@ -1,0 +1,147 @@
+<section class="slide" id="xr-models">
+  <header>
+    <div class="kicker">08 · Results · late ≥ 15 min</div>
+    <h2 class="title">Nonlinear models win; boosted trees are best</h2>
+    <p class="lede">
+      Every model uses the same four honest tiers and is scored once on held-out
+      test months it never saw in training or tuning.
+    </p>
+  </header>
+  <div class="grid cols-2 xr-split">
+    <figure class="card box">
+      <figcaption>
+        <div>
+          <h3>Test ROC-AUC by model</h3>
+          <p class="sub">Higher is better. 0.5 is chance.</p>
+        </div>
+        <button class="toggle" type="button">
+          Show table
+        </button>
+      </figcaption>
+      <div class="chart" style="height: 260px;">
+        <canvas
+          data-chart="xr-models-0"
+          aria-label="Nonlinear models win; boosted trees are best"
+          role="img"
+        ></canvas>
+      </div>
+      <div style="display: none;">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Type</th>
+                <th class="num">ROC-AUC</th>
+                <th class="num">PR-AUC</th>
+                <th class="num">Brier</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Hour × carrier baseline</td>
+                <td>Reference</td>
+                <td class="num">0.708</td>
+                <td class="num">0.323</td>
+                <td class="num">0.136</td>
+              </tr>
+              <tr>
+                <td>Logistic regression</td>
+                <td>Linear</td>
+                <td class="num">0.792</td>
+                <td class="num">0.507</td>
+                <td class="num">0.116</td>
+              </tr>
+              <tr>
+                <td>Small neural net (MLP)</td>
+                <td>Nonlinear</td>
+                <td class="num">0.823</td>
+                <td class="num">0.636</td>
+                <td class="num">0.101</td>
+              </tr>
+              <tr>
+                <td>Boosted trees</td>
+                <td>Nonlinear</td>
+                <td class="num">0.828</td>
+                <td class="num">0.648</td>
+                <td class="num">0.099</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </figure>
+    <div class="box">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>Type</th>
+              <th class="num">ROC-AUC</th>
+              <th class="num">PR-AUC</th>
+              <th class="num">Brier</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Hour × carrier baseline</td>
+              <td>Reference</td>
+              <td class="num">0.708</td>
+              <td class="num">0.323</td>
+              <td class="num">0.136</td>
+            </tr>
+            <tr>
+              <td>Logistic regression</td>
+              <td>Linear</td>
+              <td class="num">0.792</td>
+              <td class="num">0.507</td>
+              <td class="num">0.116</td>
+            </tr>
+            <tr>
+              <td>Small neural net (MLP)</td>
+              <td>Nonlinear</td>
+              <td class="num">0.823</td>
+              <td class="num">0.636</td>
+              <td class="num">0.101</td>
+            </tr>
+            <tr>
+              <td>
+                <strong>Boosted trees</strong>
+              </td>
+              <td>Nonlinear</td>
+              <td class="num">
+                <strong>0.828</strong>
+              </td>
+              <td class="num">0.648</td>
+              <td class="num">0.099</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <ul class="xr-points">
+        <li>
+          <strong>Nonlinearity is the gain:</strong> the MLP beats logistic
+          regression by 0.03 AUC, in all 20 test months.
+        </li>
+        <li>
+          <strong>Trees are best:</strong> +0.120 AUC over the baseline (95% CI
+          0.114 to 0.125, resampling whole days), lowest Brier 0.099.
+        </li>
+        <li>
+          <strong>Why trees win:</strong> they capture sharp thresholds and
+          interactions (late inbound + short turnaround), and handle categories
+          and missing values natively. Better than the MLP in 19 of 20 months.
+        </li>
+      </ul>
+    </div>
+  </div>
+  <p class="evidence slice-note">
+    Source: results/binary/summary.csv (scripts/05_evaluate.py); MLP from
+    results/mlp/summary.csv (scripts/08_mlp.py) · Evaluation period: 2025-01 to
+    2026-08 (20 monthly folds, rolling origin) · Sample size: 70,055 test
+    flights, 18.0% late · Metric definitions: ROC-AUC and PR-AUC (higher is
+    better), Brier score (lower is better); MLP is the average of 3 seeds; gain
+    CI resamples whole days
+  </p>
+</section>

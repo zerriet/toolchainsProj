@@ -1,5 +1,11 @@
 # Modelling: method, results and how to reproduce them
 
+> Historical report. The synchronized workflow in `scripts/11_sync_results.py`
+> regenerates current scores on one verified flight cohort. Its tracked
+> `docs/modeling/CURRENT_RESULTS.json` records whether full-cohort LLM inference
+> is still pending; `CURRENT_RESULTS.md` is written only after final verification.
+> Do not combine these historical rounded values with new exported scores.
+
 Author: Xinran Li. Branch `modeling/xinran`, built on `mark/charlie-revision`
 (the data pipeline that writes `data/processed/pit_departures.parquet`).
 

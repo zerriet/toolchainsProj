@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useState } from "react";
+import { useNarrow } from "@/lib/useNarrow";
 
 export interface LegendItem {
   label: string;
@@ -34,13 +35,40 @@ export interface Column<Row> {
 }
 
 export function DataTable<Row>({ columns, rows, scroll = false }: { columns: Column<Row>[]; rows: Row[]; scroll?: boolean }) {
+  const narrow = useNarrow();
+  // On phones, a name column plus several metrics does not fit side by side:
+  // show each row as a block with every value next to its own label.
+  if (narrow && !columns[0]?.numeric && columns.length >= 4) {
+    const [name, ...metrics] = columns;
+    return (
+      <div className={scroll ? "max-h-[28rem] overflow-auto" : undefined}>
+        <ul className="text-sm">
+          {rows.map((row, index) => (
+            <li key={index} className="py-2.5" style={index ? { borderTop: "1px solid var(--grid)" } : undefined}>
+              <div className="font-medium">{name.value(row)}</div>
+              <dl className="tabular mt-1 grid grid-cols-2 gap-x-5 gap-y-1">
+                {metrics.map((column) => ({ column, value: column.value(row) }))
+                  .filter(({ value }) => value !== "" && value != null) // e.g. no interval for this row
+                  .map(({ column, value }) => (
+                    <div key={column.label} className="flex items-baseline justify-between gap-2 whitespace-nowrap">
+                      <dt className="text-xs" style={{ color: "var(--text-secondary)" }}>{column.label}</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  ))}
+              </dl>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
   return (
     <div className={scroll ? "max-h-[28rem] overflow-auto" : "overflow-x-auto"}>
       <table className="w-full text-sm">
         <thead className="sticky top-0" style={{ background: "var(--surface-1)" }}>
           <tr style={{ color: "var(--text-secondary)" }}>
             {columns.map((column) => (
-              <th key={column.label} className={`px-2 py-1.5 font-medium ${column.numeric ? "text-right" : "text-left"}`}>
+              <th key={column.label} className={`whitespace-nowrap px-2 py-1.5 font-medium ${column.numeric ? "text-right" : "text-left"}`}>
                 {column.label}
               </th>
             ))}
@@ -50,7 +78,7 @@ export function DataTable<Row>({ columns, rows, scroll = false }: { columns: Col
           {rows.map((row, index) => (
             <tr key={index} style={{ borderTop: "1px solid var(--grid)" }}>
               {columns.map((column) => (
-                <td key={column.label} className={`px-2 py-1.5 ${column.numeric ? "text-right" : "text-left"}`}>
+                <td key={column.label} className={`whitespace-nowrap px-2 py-1.5 ${column.numeric ? "text-right" : "text-left"}`}>
                   {column.value(row)}
                 </td>
               ))}
