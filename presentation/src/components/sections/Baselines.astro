@@ -1,0 +1,80 @@
+---
+const history = [false, true, false, false, false, false, true, false];
+---
+<section class="slide" id="baselines">
+  <header>
+    <div class="kicker">06 · How we worked as a team · Workstream 03 / 04</div>
+    <h2 class="title">Baselines</h2>
+    <h3 class="ws-subheading">Start with history, then test learning from examples.</h3>
+    <p class="lede">Two ways to estimate delay probability before training a predictive model.</p>
+  </header>
+
+  <div class="baseline-examples">
+    <figure class="baseline-example" aria-label="Historical baseline example: two of eight past flights were late, giving 25 percent delay probability. Without flight history, use the route average.">
+      <figcaption>
+        <span class="ws-label">01 · Historical baseline · initial proposal</span>
+        <h3>Count how often this flight was late</h3>
+      </figcaption>
+      <div class="example-step">
+        <span class="step-label">Past departures · flight AB123</span>
+        <div class="flight-history">
+          {history.map(late => <span class:list={["flight-dot", { late }]} aria-label={late ? "Late" : "On time"}>{late ? "L" : "✓"}</span>)}
+        </div>
+        <p class="history-key"><span class="key-dot"></span> On time <span class="key-dot late"></span> Late ≥15 min</p>
+      </div>
+      <div class="example-arrow" aria-hidden="true">↓</div>
+      <div class="example-result"><span>2 late flights ÷ 8 past departures</span><strong>25% <small>chance of delay</small></strong></div>
+      <div class="fallback-path"><span class="fallback-question">No history for AB123?</span><span aria-hidden="true">↓</span><div class="example-step"><span class="step-label">Use its route · PIT → JFK</span><p>20 of 100 past flights were late</p><strong class="fallback-value">20% <small>route delay rate</small></strong></div></div>
+    </figure>
+
+    <figure class="baseline-example" aria-label="LLM in-context learning example: labeled past flights and a new flight are supplied in a prompt. The LLM returns an estimated delay probability.">
+      <figcaption>
+        <span class="ws-label">02 · LLM baseline · in-context learning</span>
+        <h3>Show examples, then ask for a probability</h3>
+      </figcaption>
+      <div class="example-step prompt-box">
+        <span class="step-label">One prompt</span>
+        <div class="prompt-row"><span>Morning · clear · plane ready</span><b>On time</b></div>
+        <div class="prompt-row"><span>Evening · rain · plane overdue</span><b class="late-label">Late</b></div>
+        <div class="prompt-query"><span class="step-label">New flight · outcome hidden</span><p>Afternoon · rain · plane ready</p><strong>What is the probability of a ≥15 min delay?</strong></div>
+      </div>
+      <div class="example-arrow" aria-hidden="true">↓</div>
+      <div class="llm-node">LLM <span>learns from the examples in its prompt</span></div>
+      <div class="example-arrow" aria-hidden="true">↓</div>
+      <div class="example-result"><span>Estimated probability for the new flight</span><strong>30% <small>chance of delay</small></strong></div>
+    </figure>
+  </div>
+</section>
+
+<style>
+  .baseline-examples { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+  .baseline-example { margin: 0; padding: 1.25rem; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-1); }
+  figcaption h3 { margin: 0.5rem 0 1.25rem; font-size: 1.15rem; line-height: 1.4; }
+  .example-step { padding: 1rem; border: 1px solid var(--border); border-radius: 8px; }
+  .step-label { display: block; font-size: 0.75rem; color: var(--text-secondary); }
+  .flight-history { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0; }
+  .flight-dot { width: 2rem; height: 2rem; border-radius: 50%; background: var(--wash); border: 1px solid var(--axis); display: grid; place-items: center; font-size: 0.85rem; }
+  .flight-dot.late { background: var(--series-2); border-color: var(--series-2); color: white; }
+  .history-key { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; color: var(--text-secondary); font-size: 0.75rem; margin: 0; }
+  .key-dot { width: 8px; height: 8px; background: var(--axis); border-radius: 50%; }
+  .key-dot.late { background: var(--series-2); margin-left: 0.5rem; }
+  .example-arrow { text-align: center; color: var(--series-1); font-size: 1.5rem; padding: 0.25rem; }
+  .example-result { background: var(--wash); border-left: 3px solid var(--series-1); padding: 0.85rem 1rem; }
+  .example-result > span { color: var(--text-secondary); font-size: 0.8rem; }
+  .example-result strong { display: block; font-size: 1.8rem; margin-top: 0.35rem; }
+  small { font-size: 0.8rem; font-weight: 400; color: var(--text-secondary); }
+  .fallback-path { margin-top: 1.25rem; border-top: 1px dashed var(--axis); padding-top: 1rem; display: grid; text-align: center; gap: 0.4rem; }
+  .fallback-question { font-size: 0.85rem; font-weight: 600; }
+  .fallback-path > span:nth-child(2) { color: var(--series-1); }
+  .example-step p { margin: 0.5rem 0; font-size: 0.9rem; }
+  .fallback-value { font-size: 1.4rem; }
+  .prompt-row { display: flex; gap: 1rem; justify-content: space-between; padding: 0.75rem 0; border-bottom: 1px solid var(--border); font-size: 0.85rem; line-height: 1.5; }
+  .prompt-row b { white-space: nowrap; font-size: 0.75rem; align-self: center; }
+  .late-label { color: var(--series-2); }
+  .prompt-query { padding-top: 1rem; }
+  .prompt-query > strong { font-size: 0.85rem; line-height: 1.5; }
+  .llm-node { padding: 0.75rem 1rem; border: 1px solid var(--series-1); border-radius: 8px; text-align: center; color: var(--series-1); font-weight: 600; }
+  .llm-node span { display: block; font-size: 0.75rem; font-weight: 400; margin-top: 0.25rem; color: var(--text-secondary); }
+  @media (max-width: 760px) { .baseline-examples { grid-template-columns: 1fr; } }
+  @media print { .baseline-example { break-inside: avoid; } }
+</style>

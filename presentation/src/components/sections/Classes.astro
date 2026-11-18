@@ -1,0 +1,137 @@
+<section class="slide" id="xr-classes">
+  <header>
+    <div class="kicker">10 · Results · three classes</div>
+    <h2 class="title">
+      Three classes: same answer for 15+, plus a 60+ min warning
+    </h2>
+    <p class="lede">
+      Under 15 / 15–59 / 60+ minutes: 82.0%, 11.1% and 6.9% of test flights.
+    </p>
+  </header>
+  <div class="grid cols-2 xr-split">
+    <figure class="card box">
+      <figcaption>
+        <div>
+          <h3>Boosted trees, one-vs-rest ROC-AUC by tier</h3>
+          <p class="sub">
+            Dashed lines: the hour × carrier baseline for each class.
+          </p>
+        </div>
+        <button class="toggle" type="button">
+          Show table
+        </button>
+      </figcaption>
+      <ul class="legend">
+        <li>
+          <span class="key" style="background: var(--ordinal-3);"></span>60+ min
+        </li>
+        <li>
+          <span class="key" style="background: var(--ordinal-1);"></span>15–59
+          min
+        </li>
+      </ul>
+      <div class="chart" style="height: 320px;">
+        <canvas
+          data-chart="xr-classes-0"
+          aria-label="Three classes: same answer for 15+, plus a 60+ min warning"
+          role="img"
+        ></canvas>
+      </div>
+      <div style="display: none;">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tier</th>
+                <th class="num">60+ min</th>
+                <th class="num">15–59 min</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Schedule</td>
+                <td class="num">0.706</td>
+                <td class="num">0.706</td>
+              </tr>
+              <tr>
+                <td>+ PIT today</td>
+                <td class="num">0.733</td>
+                <td class="num">0.718</td>
+              </tr>
+              <tr>
+                <td>+ Inbound</td>
+                <td class="num">0.828</td>
+                <td class="num">0.792</td>
+              </tr>
+              <tr>
+                <td>+ Weather</td>
+                <td class="num">0.833</td>
+                <td class="num">0.795</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </figure>
+    <div class="xr-steps">
+      <div class="xr-step">
+        <div class="kicker">Nothing lost</div>
+        <div class="hero-number">0.995</div>
+        <p>
+          correlation of its P(late ≥ 15) with the binary model; same ROC-AUC
+          (0.828).
+        </p>
+      </div>
+      <div class="xr-step">
+        <div class="kicker">Plus severity</div>
+        <p>
+          Binary treats a 20-minute and a 3-hour delay alike; this model also
+          gives P(60+ min).
+        </p>
+      </div>
+      <div class="box">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>60+ min delays</th>
+                <th class="num">Baseline</th>
+                <th class="num">LR</th>
+                <th class="num">Trees</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>ROC-AUC</td>
+                <td class="num">0.688</td>
+                <td class="num">0.805</td>
+                <td class="num">
+                  <strong>0.833</strong>
+                </td>
+              </tr>
+              <tr>
+                <td>PR-AUC</td>
+                <td class="num">0.13</td>
+                <td class="num">0.32</td>
+                <td class="num">
+                  <strong>0.46</strong>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <p class="evidence slice-note">
+        Random PR-AUC = 0.069, the share of 60+ flights.
+      </p>
+    </div>
+  </div>
+  <p class="evidence slice-note">
+    Source: results/multiclass/summary.csv (scripts/05_evaluate.py --task
+    multiclass); correlation from docs/modeling/MODELING_RESULTS.md, section 3.2
+    · Evaluation period: 2025-01 to 2026-08 (20 monthly folds, rolling origin) ·
+    Sample size: 70,055 test flights, 18.0% late · Metric definitions:
+    one-vs-rest ROC-AUC and PR-AUC per class; random PR-AUC equals the class
+    share
+  </p>
+</section>

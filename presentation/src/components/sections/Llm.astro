@@ -1,0 +1,105 @@
+<section class="slide" id="xr-llm">
+  <header>
+    <div class="kicker">11 · Results · LLM extension</div>
+    <h2 class="title">
+      A general LLM beats the baseline, but trained models win
+    </h2>
+    <p class="lede">
+      Local Gemma 4 models (Ollama, temperature 0) get the same honest features
+      as CSV rows, optionally with labelled example flights from earlier months,
+      and return a probability. No training.
+    </p>
+  </header>
+  <div class="grid cols-2 xr-split">
+    <figure class="card box">
+      <figcaption>
+        <div>
+          <h3>ROC-AUC on the same 1,000 test flights</h3>
+          <p class="sub">
+            50 flights per test month. Best LLM shown with its 95% interval
+            (resampling whole days).
+          </p>
+        </div>
+        <button class="toggle" type="button">
+          Show table
+        </button>
+      </figcaption>
+      <div class="chart" style="height: 260px;">
+        <canvas
+          data-chart="xr-llm-0"
+          aria-label="A general LLM beats the baseline, but trained models win"
+          role="img"
+        ></canvas>
+      </div>
+      <div style="display: none;">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th class="num">ROC-AUC</th>
+                <th class="num">95% CI</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Hour × carrier baseline</td>
+                <td class="num">0.739</td>
+                <td class="num"></td>
+              </tr>
+              <tr>
+                <td>Best LLM: Gemma 4 26B, no examples</td>
+                <td class="num">0.785</td>
+                <td class="num">0.751 to 0.820</td>
+              </tr>
+              <tr>
+                <td>Logistic regression</td>
+                <td class="num">0.821</td>
+                <td class="num"></td>
+              </tr>
+              <tr>
+                <td>Boosted trees</td>
+                <td class="num">0.866</td>
+                <td class="num"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </figure>
+    <div class="xr-steps">
+      <ul class="xr-points">
+        <li>
+          <strong>Only the largest model beats the baseline:</strong> Gemma 26B
+          reaches 0.785; the smallest (E2B) is at chance.
+        </li>
+        <li>
+          <strong>Examples did not help;</strong> thinking did: 26B rose from
+          0.709 to 0.792 with a 1,024-token budget (100 flights, wide
+          intervals).
+        </li>
+        <li>
+          <strong>60+ min delays:</strong> 26B 0.721 vs trees 0.849 and baseline
+          0.685 (500 flights).
+        </li>
+        <li>
+          <strong>Takeaway:</strong> on structured tabular data, a small trained
+          model is far better and far cheaper than prompting a general LLM.
+        </li>
+      </ul>
+      <div class="notice warning">
+        ⚠ Exploratory: the best LLM setting was picked on these test flights,
+        and trees/LR are scored on the same 1,000-flight sample (0.866 / 0.821),
+        not the full test set (0.828 / 0.792).
+      </div>
+    </div>
+  </div>
+  <p class="evidence slice-note">
+    Source: Andrew Liao, scripts/08_llm_icl.py and 09_llm_results.py; numbers
+    from revisionHistory.md R19 · Evaluation period: 2025-01 to 2026-08, same
+    test months as the trained models · Sample size: 1,000 flights (50 per
+    month) for the main comparison; 100 for the thinking budget; 500 for three
+    classes · Metric definitions: ROC-AUC with 95% intervals resampling whole
+    days
+  </p>
+</section>

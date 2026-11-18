@@ -1,0 +1,27 @@
+---
+const dashboardUrl = "https://ashy-smoke-0a5d3e200.3.azurestaticapps.net";
+---
+<aside class="dashboard-access" aria-label="Full result dashboard">
+  <div class="dashboard-copy">
+    <span class="access-label">Explore the full results</span>
+    <h2>Full result dashboard</h2>
+    <p>Open the interactive dashboard to explore our models, comparisons and results.</p>
+    <a class="dashboard-button" href={dashboardUrl} target="_blank" rel="noopener noreferrer">Open the full result dashboard <span aria-hidden="true">↗</span></a>
+    <a class="dashboard-url" href={dashboardUrl} target="_blank" rel="noopener noreferrer">ashy-smoke-0a5d3e200.3.azurestaticapps.net</a>
+  </div>
+  <a class="dashboard-qr" href={dashboardUrl} target="_blank" rel="noopener noreferrer" aria-label="Open the full result dashboard, also available by scanning this QR code"><img src="/images/dashboard-qr.png" width="144" height="144" alt="QR code linking to the full result dashboard" loading="lazy" /><span>Scan to explore</span></a>
+</aside>
+<style>
+  .dashboard-access { max-width: 69rem; margin: 2.5rem auto 0; padding: 1.75rem 2rem; display: flex; align-items: center; justify-content: space-between; gap: 2rem; border: 1px solid #ccddf2; border-radius: 12px; background: #eef4fc; }
+  .access-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--series-1); }
+  h2 { font-size: 1.4rem; margin: 0.5rem 0; }
+  p { color: var(--text-secondary); font-size: 0.9rem; line-height: 1.5; margin: 0 0 1.25rem; }
+  .dashboard-button { display: inline-flex; gap: 1.25rem; align-items: center; padding: 0.75rem 1rem; background: var(--series-1); border-radius: 6px; color: white; text-decoration: none; font-size: 0.85rem; font-weight: 500; }
+  .dashboard-button:hover { background: #1c61b2; }
+  a:focus-visible { outline: 2px solid var(--series-1); outline-offset: 4px; }
+  .dashboard-url { display: block; margin-top: 0.75rem; color: var(--text-secondary); font-size: 0.72rem; overflow-wrap: anywhere; text-underline-offset: 3px; }
+  .dashboard-qr { display: flex; flex: 0 0 auto; flex-direction: column; align-items: center; color: var(--text-secondary); text-decoration: none; font-size: 0.72rem; gap: 0.5rem; }
+  img { display: block; border: 1px solid var(--border); border-radius: 8px; }
+  @media (max-width: 760px) { .dashboard-qr { display: none; } .dashboard-access { margin: 0 1rem 1.5rem; padding: 1.25rem; } }
+  @media print { .dashboard-access { break-inside: avoid; margin: 1rem 0; } .dashboard-button { background: none; color: var(--series-1); padding-left: 0; } }
+</style>
