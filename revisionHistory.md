@@ -527,3 +527,32 @@ Later round: 6 validation gates, 7 SHA256 and DuckDB reports, 8 extra tiers,
   each from its own corner, staying on screen.
 - *Credit:* the deck and its floating QR design remain Charlie Chan's work
   (R28); these are integration changes.
+
+### R31 — 2026-11-18 — Mark (with Claude) — synchronized evaluation completed; final LLM results published
+
+- *Completed:* `11_sync_results.py` finished every stage including
+  `12_verify_results.py` at ~14:45. All trained models, the three-seed MLP and
+  both Gemma tasks use the same **70,055 flights** (2025-01 to 2026-08).
+  Cohort SHA-256: `1ee58b084c69bea6e86ae5b3f2135753e505f367395e7f3741d08e484939f3ee`.
+  Python tests, browser metric parity, the HTML deck's browser/PDF checks and
+  exact flight/outcome alignment passed.
+- *Final LLM results (Gemma 4 26B, no examples, thinking off, 0% unparsed):*
+  late ≥ 15 min ROC-AUC **0.733** (0.727–0.739); 60+ min **0.712**
+  (0.703–0.721) vs boosted trees 0.833 (0.825–0.841), logistic regression
+  0.805, baseline 0.688. The exploratory 500-flight figure (0.721, R19) was
+  close; the 1,000-flight binary figure (0.785) was not.
+- *Speed:* the 60+ min task runs at ~1 flight/s (42 output tokens per reply vs
+  6 for binary). At 24,133 replies the run was stopped cleanly to test
+  `OLLAMA_NUM_PARALLEL=4`: no gain (0.97 flights/s; the GPU was already
+  saturated). 22/24 re-scored flights were identical (max probability difference
+  0.02). The app's original server was restored and the run resumed from the saved
+  replies; this is recorded in `results/synchronized/status.json`.
+- *Published:* public export without `--allow-pending-llm` (refuses incomplete
+  LLM tasks); the live dashboard's LLM page shows the 60+ min table. The submitted
+  deck/PDF keeps its exploratory label (team decision, R30).
+- *Tracked snapshot:* `docs/modeling/CURRENT_RESULTS.json` and `CURRENT_RESULTS.md`.
+- *Integration:* merged with `feature/dashboard-html` (PR #8) keeping this
+  branch's layout: Charlie's Astro deck owns `presentation/` (the direction of
+  PR #9), and the HTML fallback deck stays in `UI/presentation/`. PR #8's move of
+  the HTML deck, its toolbar removal and its README/docstring edits are superseded
+  (`git merge -s ours`), because they apply to a deck that is now the fallback.
