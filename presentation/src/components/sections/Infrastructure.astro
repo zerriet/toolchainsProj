@@ -1,75 +1,63 @@
 <section class="slide" id="infrastructure">
   <header>
-    <div class="kicker">03 · How we worked as a team · Workstream 01 / 04</div>
+    <div class="kicker">04 · How we worked as a team · Workstream 01 / 04</div>
     <h2 class="title">Infrastructure</h2>
     <h3 class="ws-subheading">Make every handoff reproducible.</h3>
-    <p class="lede">
-      The infrastructure work gave teammates a consistent environment and a
-      common contract between the data and modeling code.
-    </p>
+    <p class="lede">Agree on the foundations once, then build and experiment in parallel.</p>
   </header>
-  <figure
-    class="infra-flow"
-    aria-label="A shared environment, consistent datasets and clear interfaces collectively enable smooth team development and reproducibility with a few commands."
-  >
-    <div class="grid cols-3 infra-foundations">
-      <article class="box ws-panel">
-        <span class="ws-label">Environment</span>
-        <h3>One dependency lock</h3>
-        <p>
-          uv.lock fixes dependency versions; uv sync gives every teammate the
-          same Python environment with a simple setup.
-        </p>
+  <figure class="infra-system" aria-label="A shared environment, consistent datasets and clear interfaces combine to support smooth team development and reproducibility.">
+    <div class="infra-inputs">
+      <div class="infra-group-label">What we standardized</div>
+      <article class="infra-input">
+        <span class="infra-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3m6 0h4"/></svg></span>
+        <div><span class="infra-category">Environment</span><h3>One dependency lock</h3><p>The same Python environment and versions for every teammate.</p><span class="infra-proof">uv.lock · simple setup</span></div>
       </article>
-      <article class="box ws-panel">
-        <span class="ws-label">Dataset</span>
-        <h3>Same sources, same raw data</h3>
-        <p>
-          Shared downloaders make setup easy and keep teammates on the same raw
-          datasets from BTS, ASOS and OurAirports, using consistent sources and
-          download settings.
-        </p>
+      <article class="infra-input">
+        <span class="infra-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 4 16 4 16 0V5M4 12v7c0 4 16 4 16 0v-7"/></svg></span>
+        <div><span class="infra-category">Dataset</span><h3>Same sources, same raw data</h3><p>Shared downloaders keep sources and download settings consistent.</p><span class="infra-proof">BTS · ASOS · OurAirports</span></div>
       </article>
-      <article class="box ws-panel">
-        <span class="ws-label">Handoff</span>
-        <h3>Clearly defined interfaces</h3>
-        <p>
-          Agreed interfaces and data structures let teammates build components
-          in parallel, with compatible inputs and outputs and no conflicting
-          assumptions.
-        </p>
+      <article class="infra-input">
+        <span class="infra-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="7" width="7" height="10" rx="2"/><rect x="15" y="7" width="7" height="10" rx="2"/><path d="M9 12h6m-3-3 3 3-3 3"/></svg></span>
+        <div><span class="infra-category">Handoff</span><h3>Clearly defined interfaces</h3><p>Agreed data structures let independently built components fit together.</p><span class="infra-proof">Compatible inputs & outputs</span></div>
       </article>
     </div>
-    <div class="infra-merge" aria-hidden="true">
-      <span></span>
-      <span></span>
-      <span></span>
+    <div class="infra-connection" aria-hidden="true"><svg viewBox="0 0 100 400" preserveAspectRatio="none"><path d="M0 68 C28 68 28 200 50 200 M0 200 H50 M0 332 C28 332 28 200 50 200 M50 200 C76 200 76 102 100 102 M50 200 C76 200 76 302 100 302" fill="none" stroke="currentColor" stroke-width="1.25" vector-effect="non-scaling-stroke"/></svg></div>
+    <div class="infra-benefits">
+      <div class="infra-group-label">What this enabled</div>
+      <article class="infra-benefit"><span class="benefit-number">01 / Team</span><h3>Smooth development</h3><p>Work in parallel, hand over with confidence and integrate without conflicting assumptions.</p><span class="benefit-summary">Independent work → compatible components</span></article>
+      <article class="infra-benefit"><span class="benefit-number">02 / Reproducibility</span><h3>Easy to rerun</h3><p>Recreate the environment and data pipeline with a few shared commands.</p><span class="benefit-summary">Same setup → repeatable workflow</span></article>
     </div>
-    <div class="infra-joint">Together, these provide</div>
-    <div class="infra-split" aria-hidden="true"></div>
-    <div class="grid cols-2 infra-outcomes">
-      <article class="box ws-panel">
-        <span class="ws-label">Team outcome</span>
-        <h3>Smooth development within the team</h3>
-        <p>
-          A common setup, shared datasets and compatible components let us work
-          independently and bring our work together smoothly.
-        </p>
-      </article>
-      <article class="box ws-panel">
-        <span class="ws-label">Project outcome</span>
-        <h3>Reproducibility with a few commands</h3>
-        <p>
-          The same environment, download settings and preparation pipeline make
-          the workflow easy to rerun.
-        </p>
-      </article>
-    </div>
-    <figcaption class="ws-command">
-      <span>Reproduce the setup and data pipeline:</span>
-      <code>uv sync</code>
-      <code>uv run python scripts/01_download.py</code>
-      <code>uv run python scripts/02_prepare_data.py</code>
-    </figcaption>
   </figure>
 </section>
+
+<style>
+  .infra-system { margin: 0; display: grid; grid-template-columns: minmax(0, 1.25fr) 6rem minmax(0, 1fr); }
+  .infra-group-label { font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding-bottom: 1rem; }
+  .infra-inputs, .infra-benefits { display: flex; flex-direction: column; }
+  .infra-input { display: flex; align-items: flex-start; gap: 1rem; padding: 1.25rem; border: 1px solid var(--border); background: var(--surface-1); }
+  .infra-input + .infra-input { border-top: 0; }
+  .infra-input:nth-child(2) { border-radius: 12px 12px 0 0; }
+  .infra-input:last-child { border-radius: 0 0 12px 12px; }
+  .infra-icon { flex: 0 0 2.5rem; width: 2.5rem; height: 2.5rem; border-radius: 8px; background: #eef4fc; color: var(--series-1); display: grid; place-items: center; }
+  .infra-icon svg { width: 1.4rem; height: 1.4rem; }
+  .infra-category { color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.65rem; }
+  .infra-input h3 { margin: 0.35rem 0 0.5rem; font-size: 1.05rem; }
+  .infra-input p, .infra-benefit p { font-size: 0.88rem; line-height: 1.55; color: var(--text-secondary); margin: 0; }
+  .infra-proof { display: inline-block; font-size: 0.72rem; color: var(--series-1); margin-top: 0.65rem; }
+  .infra-connection { padding-top: 1.8rem; color: var(--axis); }
+  .infra-connection svg { width: 100%; height: 100%; }
+  .infra-benefits { gap: 1rem; }
+  .infra-benefits .infra-group-label { padding-bottom: 0; margin-bottom: 0; }
+  .infra-benefit { display: flex; flex-direction: column; justify-content: center; flex: 1; padding: 1.5rem; background: #eef4fc; border: 1px solid #d6e3f5; border-radius: 12px; }
+  .benefit-number { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--series-1); }
+  .infra-benefit h3 { font-size: 1.35rem; margin: 0.6rem 0 0.75rem; }
+  .benefit-summary { margin-top: 1.25rem; padding-top: 0.75rem; border-top: 1px solid #d0def0; color: var(--series-1); font-size: 0.72rem; line-height: 1.5; }
+  @media (max-width: 760px) {
+    .infra-system { grid-template-columns: 1fr; gap: 1.5rem; }
+    .infra-connection { display: none; }
+    .infra-benefits { border-left: 2px solid #bed3ed; padding-left: 1rem; }
+    .infra-input { padding: 1rem; gap: 0.75rem; }
+    .infra-benefit { padding: 1.25rem; }
+  }
+  @media print { .infra-input, .infra-benefit { break-inside: avoid; } }
+</style>

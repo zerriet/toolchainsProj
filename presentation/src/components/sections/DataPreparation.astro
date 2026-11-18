@@ -1,6 +1,6 @@
 <section class="slide" id="data-preparation">
   <header>
-    <div class="kicker">04 · How we worked as a team · Workstream 02 / 04</div>
+    <div class="kicker">05 · How we worked as a team · Workstream 02 / 04</div>
     <h2 class="title">Data preparation</h2>
     <h3 class="ws-subheading">
       Define the target. Use information available at prediction time.
@@ -17,7 +17,7 @@
     <div class="prep-top">
       <article class="box ws-panel">
         <span class="ws-label">01 · Validation</span>
-        <h3>Check raw BTS + ASOS records</h3>
+        <h3>Check the raw records</h3>
         <p>
           Validate column types, required fields, value ranges and consistency.
           Identify duplicate and conflicting records before feature
@@ -29,7 +29,7 @@
       </span>
       <article class="box ws-panel">
         <span class="ws-label">02 · Cleaning</span>
-        <h3>Normalize records and timestamps</h3>
+        <h3>Make records consistent</h3>
         <p>
           Convert flight times to UTC; consolidate weather reports and
           quarantine conflicts. Exclude cancelled departures from the final prediction targets.
@@ -42,15 +42,15 @@
     <section class="prep-features" aria-label="Feature generation">
       <header>
         <span class="ws-label">03 · Feature generation</span>
-        <h3>Turn flight records into prediction-time context</h3>
+        <h3>Add context to each flight</h3>
         <p>
           We added four types of context to help explain why a flight might be
           delayed.
         </p>
       </header>
-      <div class="grid cols-2">
+      <div class="grid cols-2 feature-overview">
         <article class="box ws-panel">
-          <span class="ws-label">Schedule</span>
+          <span class="feature-icon" aria-hidden="true">◷</span><span class="ws-label">Schedule</span>
           <h3>Flight and traffic context</h3>
           <p>
             When and where the flight departs, its airline, and how busy the
@@ -58,7 +58,7 @@
           </p>
         </article>
         <article class="box ws-panel">
-          <span class="ws-label">Airport activity</span>
+          <span class="feature-icon" aria-hidden="true">↗</span><span class="ws-label">Airport activity</span>
           <h3>Delays earlier in the day</h3>
           <p>
             How the airport has been performing so far, including recent delays
@@ -66,7 +66,7 @@
           </p>
         </article>
         <article class="box ws-panel">
-          <span class="ws-label">Inbound aircraft</span>
+          <span class="feature-icon" aria-hidden="true">✈</span><span class="ws-label">Inbound aircraft</span>
           <h3>Readiness of the incoming plane</h3>
           <p>
             Where the aircraft is, whether it is already delayed, and how much
@@ -74,7 +74,7 @@
           </p>
         </article>
         <article class="box ws-panel">
-          <span class="ws-label">Weather</span>
+          <span class="feature-icon" aria-hidden="true">☂</span><span class="ws-label">Weather</span>
           <h3>Conditions at the airport</h3>
           <p>
             Wind, visibility, rain and other weather conditions that could
@@ -83,24 +83,13 @@
         </article>
       </div>
       <aside class="ws-decision">
-        <strong>Available at prediction time</strong>
+        <strong>T − 2 h</strong>
         <p>
           All observed information is restricted to what could be available two
           hours before departure.
         </p>
       </aside>
     </section>
-    <div class="prep-down" aria-hidden="true">
-      ↓
-    </div>
-    <div class="prep-output">
-      <strong>One time-sorted departure table</strong>
-      <p>
-        One row per operated PIT departure, with features, signed delay in
-        minutes and timing metadata. The modeling code derives the ≥15-minute
-        label and fits imputation, encoding and scaling within each training
-        fold.
-      </p>
-    </div>
+    
   </div>
 </section>

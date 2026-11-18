@@ -1,80 +1,64 @@
 <section class="slide" id="workstreams">
   <header>
-    <div class="kicker">02 · How we worked as a team · Overview</div>
+    <div class="kicker">03 · How we worked as a team · Overview</div>
     <h2 class="title">Four workstreams. One shared prediction task.</h2>
-    <p class="lede">
-      We split responsibilities around clear handoffs so data preparation,
-      baseline experiments and model development could progress in parallel.
-    </p>
+    <p class="lede">Shared infrastructure supports three connected workstreams, so the team can develop and experiment in parallel.</p>
   </header>
-  <figure
-    class="ws-diagram"
-    aria-label="Workstream dependencies: infrastructure enables data preparation, which supplies shared features to baselines and machine learning. Both feed a common evaluation."
-  >
-    <svg
-      class="ws-connectors"
-      viewBox="0 0 1000 320"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-    >
-      <defs>
-        <marker
-          id="ws-arrow"
-          viewBox="0 0 10 10"
-          refX="9"
-          refY="5"
-          markerWidth="7"
-          markerHeight="7"
-          orient="auto"
-        >
-          <path d="M0 0 L10 5 L0 10 Z" fill="currentColor"></path>
-        </marker>
-      </defs>
-      <path
-        d="M630 160 H665 V75 H730"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        marker-end="url(#ws-arrow)"
-      ></path>
-      <path
-        d="M270 160 H360"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        marker-end="url(#ws-arrow)"
-      ></path>
-      <path
-        d="M630 160 H665 V245 H730"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        marker-end="url(#ws-arrow)"
-      ></path>
-    </svg>
-    <div class="ws-node ws-infra">
-      <span class="ws-label">01 · Foundation</span>
-      <h3>Infrastructure</h3>
-      <p>Locked environment, downloaders and shared interfaces</p>
+  <figure class="orbit-diagram" aria-label="Infrastructure is the shared foundation at the center, supporting data preparation, baselines and machine learning around it.">
+    <div class="orbit-stage">
+      <svg class="orbit-lines" viewBox="0 0 1000 560" preserveAspectRatio="none" aria-hidden="true">
+        <ellipse cx="500" cy="282" rx="355" ry="211" fill="none" stroke="var(--axis)" stroke-dasharray="4 7" />
+        <path d="M500 291 V83 M500 291 L145 437 M500 291 L855 437" fill="none" stroke="var(--series-1)" stroke-width="1.5" opacity="0.55" />
+      </svg>
+      <article class="orbit-node orbit-hub">
+        <span class="orbit-label">01 · Shared foundation</span>
+        <h3>Infrastructure</h3>
+        <p>One environment.<br />Shared data. Clear interfaces.</p>
+      </article>
+      <article class="orbit-node orbit-data">
+        <span class="orbit-label">02 · Shared inputs</span>
+        <h3>Data preparation</h3>
+        <p>Validate, clean and build features available at T − 2 h.</p>
+      </article>
+      <article class="orbit-node orbit-baselines">
+        <span class="orbit-label">03 · Reference points</span>
+        <h3>Baselines</h3>
+        <p>Historical delay rates<br />and LLM examples.</p>
+      </article>
+      <article class="orbit-node orbit-models">
+        <span class="orbit-label">04 · Learned relationships</span>
+        <h3>Machine learning</h3>
+        <p>Logistic regression,<br />MLP and boosted trees.</p>
+      </article>
     </div>
-    <div class="ws-node ws-data">
-      <span class="ws-label">02 · Shared inputs</span>
-      <h3>Data preparation</h3>
-      <p>Validated flight and weather data; features at T − 2 h</p>
-    </div>
-    <div class="ws-node ws-baseline">
-      <span class="ws-label">03 · Reference points</span>
-      <h3>Baselines</h3>
-      <p>Historical frequencies and LLM in-context learning</p>
-    </div>
-    <div class="ws-node ws-ml">
-      <span class="ws-label">04 · Learned relationships</span>
-      <h3>Machine learning</h3>
-      <p>Logistic regression, MLP and boosted trees</p>
-    </div>
-    <figcaption>
-      Shared features feed both experimental workstreams in parallel; both use
-      the same monthly folds for comparison.
-    </figcaption>
   </figure>
 </section>
+
+<style>
+  .orbit-diagram { margin: 0; }
+  .orbit-stage { position: relative; height: 35rem; max-width: 60rem; margin: 1rem auto 0.5rem; }
+  .orbit-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .orbit-node { position: absolute; width: 29%; min-height: 9.5rem; padding: 1.25rem; display: flex; flex-direction: column; justify-content: center; background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; text-align: center; }
+  .orbit-label { display: block; font-size: 0.65rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); }
+  .orbit-node h3 { font-size: 1.15rem; margin: 0.55rem 0 0.65rem; }
+  .orbit-node p { margin: 0; color: var(--text-secondary); font-size: 0.88rem; line-height: 1.55; }
+  .orbit-hub { left: 50%; top: 52%; transform: translate(-50%, -50%); width: 29%; padding: 1.25rem; background: #eef4fc; border-color: #a9c7ed; box-shadow: 0 0 0 8px var(--page); }
+  .orbit-hub h3 { font-size: 1.2rem; }
+  .orbit-hub .orbit-label { color: var(--series-1); }
+  .orbit-data { left: 50%; top: 0; transform: translateX(-50%); }
+  .orbit-baselines { left: 0; top: 65%; }
+  .orbit-models { right: 0; top: 65%; }
+  figcaption { display: flex; align-items: center; gap: 1.5rem; padding: 1rem 1.25rem; border-radius: 8px; background: var(--wash); font-size: 0.8rem; line-height: 1.5; }
+  figcaption strong { flex-shrink: 0; }
+  figcaption span { color: var(--text-secondary); }
+  @media (max-width: 850px) {
+    .orbit-stage { height: auto; display: grid; grid-template-columns: 1fr; gap: 1rem; padding-left: 1.25rem; border-left: 1px dashed var(--axis); margin: 0 0 1.25rem 0.5rem; }
+    .orbit-lines { display: none; }
+    .orbit-node { position: relative; width: 100%; min-height: 0; inset: auto; transform: none; text-align: left; padding: 1rem 1.25rem; }
+    .orbit-node::before { content: ''; position: absolute; width: 1.25rem; right: 100%; top: 50%; border-top: 1px solid var(--axis); }
+    .orbit-hub { box-shadow: none; }
+    .orbit-node p br { display: none; }
+    figcaption { flex-direction: column; align-items: flex-start; gap: 0.4rem; }
+  }
+  @media print { .orbit-stage { height: 30rem; } .orbit-diagram { break-inside: avoid; } }
+</style>

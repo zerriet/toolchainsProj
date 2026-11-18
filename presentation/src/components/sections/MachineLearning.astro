@@ -1,38 +1,83 @@
+---
+const inputs = [42, 90, 138];
+const hidden = [30, 70, 110, 150];
+---
 <section class="slide" id="machine-learning">
   <header>
-    <div class="kicker">06 · How we worked as a team · Workstream 04 / 04</div>
+    <div class="kicker">07 · How we worked as a team · Workstream 04 / 04</div>
     <h2 class="title">Machine learning</h2>
     <h3 class="ws-subheading">Does added complexity improve prediction?</h3>
-    <p class="lede">
-      We chose three model families to compare a simple, interpretable starting
-      point with approaches that capture more complex relationships.
-    </p>
+    <p class="lede">Three model families: a simple reference, a nonlinear extension and a model suited to tabular decisions.</p>
   </header>
-  <div class="grid cols-3">
-    <article class="box ws-panel">
-      <span class="ws-label">Simple starting point</span>
-      <h3>Logistic regression</h3>
-      <p>
-        A simple, interpretable machine learning baseline that estimates delay
-        probability from the flight’s features.
-      </p>
+  <div class="model-comparison">
+    <article class="model-card">
+      <header><span class="model-role">01 · Simple reference</span><h3>Logistic regression</h3></header>
+      <figure>
+        <svg viewBox="0 0 300 185" role="img" aria-label="Logistic regression combines weighted flight features and converts the result into a delay probability.">
+          <g class="diagram-lines"><path d="M72 46 140 90 M72 90H140 M72 134 140 90 M186 90H243"/></g>
+          <g class="feature-nodes"><circle cx="58" cy="46" r="14"/><circle cx="58" cy="90" r="14"/><circle cx="58" cy="134" r="14"/></g>
+          <g class="diagram-text"><text x="58" y="50" text-anchor="middle">x₁</text><text x="58" y="94" text-anchor="middle">x₂</text><text x="58" y="138" text-anchor="middle">x₃</text></g>
+          <circle class="model-node" cx="163" cy="90" r="24"/><text class="sum-symbol" x="163" y="97" text-anchor="middle">Σ</text>
+          <circle class="output-node" cx="257" cy="90" r="16"/><text class="diagram-text" x="257" y="94" text-anchor="middle">p</text>
+          <g class="diagram-label"><text x="58" y="174" text-anchor="middle">Features</text><text x="163" y="174" text-anchor="middle">Weighted sum</text><text x="257" y="174" text-anchor="middle">Probability</text></g>
+        </svg>
+        <figcaption>Features → weighted score → delay probability</figcaption>
+      </figure>
+      <div class="model-reason"><span>Why include it?</span><h4>A clear starting point</h4><p>Simple and interpretable. Establishes the machine learning baseline that more complex models must improve on.</p></div>
     </article>
-    <article class="box ws-panel">
-      <span class="ws-label">Nonlinear extension</span>
-      <h3>Small neural network · MLP</h3>
-      <p>
-        An extension beyond logistic regression: hidden layers let the model
-        learn nonlinear relationships between the inputs and delay risk.
-      </p>
+    <article class="model-card">
+      <header><span class="model-role">02 · Nonlinear extension</span><h3>Small neural network · MLP</h3></header>
+      <figure>
+        <svg viewBox="0 0 300 185" role="img" aria-label="An MLP adds a hidden layer between flight features and the output to learn nonlinear relationships.">
+          <g class="diagram-lines">{inputs.map(y => hidden.map(h => <line x1="63" y1={y} x2="146" y2={h}/>))}{hidden.map(y => <line x1="170" y1={y} x2="250" y2="90"/>)}</g>
+          <g class="feature-nodes">{inputs.map(y => <circle cx="50" cy={y} r="13"/>)}</g>
+          <g class="model-nodes">{hidden.map(y => <circle cx="158" cy={y} r="12"/>)}</g>
+          <circle class="output-node" cx="263" cy="90" r="16"/><text class="diagram-text" x="263" y="94" text-anchor="middle">p</text>
+          <g class="diagram-label"><text x="50" y="179" text-anchor="middle">Features</text><text x="158" y="179" text-anchor="middle">Hidden layer</text><text x="263" y="179" text-anchor="middle">Probability</text></g>
+        </svg>
+        <figcaption>Add a hidden layer to learn richer patterns</figcaption>
+      </figure>
+      <div class="model-reason"><span>Why include it?</span><h4>Test the value of nonlinearity</h4><p>Extends the simple baseline with hidden layers that can capture more complex relationships between features and delay risk.</p></div>
     </article>
-    <article class="box ws-panel">
-      <span class="ws-label">Tree-based model</span>
-      <h3>Gradient-boosted trees</h3>
-      <p>
-        A strong fit for tabular flight and weather data. Trees capture
-        thresholds and feature interactions; feature-importance analysis helps
-        explain their predictions.
-      </p>
+    <article class="model-card">
+      <header><span class="model-role">03 · Tabular interactions</span><h3>Gradient-boosted trees</h3></header>
+      <figure>
+        <svg viewBox="0 0 300 185" role="img" aria-label="Illustrative tree: split on whether the inbound plane is late, then on turnaround time, to identify different risk groups. Boosting combines many trees.">
+          <g class="diagram-lines"><path d="M150 50 66 87 M150 50 221 87 M221 117 174 145 M221 117 268 145"/></g>
+          <rect class="model-node" x="89" y="16" width="122" height="34" rx="7"/><text class="diagram-text" x="150" y="37" text-anchor="middle">Inbound late?</text>
+          <text class="diagram-label" x="89" y="67">No</text><text class="diagram-label" x="204" y="67">Yes</text>
+          <rect class="feature-node" x="21" y="87" width="90" height="30" rx="7"/><text class="diagram-text" x="66" y="106" text-anchor="middle">Risk group</text>
+          <rect class="model-node" x="162" y="87" width="118" height="30" rx="7"/><text class="diagram-text" x="221" y="106" text-anchor="middle">Short turnaround?</text>
+          <rect class="output-node" x="153" y="145" width="42" height="20" rx="5"/><rect class="output-node" x="247" y="145" width="42" height="20" rx="5"/>
+          <text class="diagram-label" x="150" y="182" text-anchor="middle">Illustrative splits · many trees are combined</text>
+        </svg>
+        <figcaption>Learn thresholds and combinations of conditions</figcaption>
+      </figure>
+      <div class="model-reason"><span>Why include it?</span><h4>Match the structure of the problem</h4><p>Well suited to tabular data and feature interactions. Feature importance helps explain which inputs influence predictions.</p></div>
     </article>
   </div>
 </section>
+
+<style>
+  .model-comparison { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+  .model-card { min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-1); overflow: hidden; }
+  .model-card > header { padding: 1.25rem 1.25rem 0; min-height: 6.25rem; }
+  .model-role { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--series-1); }
+  .model-card h3 { font-size: 1.12rem; line-height: 1.4; margin: 0.6rem 0 0; }
+  figure { margin: 0; padding: 0.75rem 1rem 1.25rem; }
+  svg { display: block; width: 100%; height: auto; }
+  figcaption { font-size: 0.72rem; color: var(--text-secondary); text-align: center; line-height: 1.5; margin-top: 0.65rem; min-height: 2.25rem; }
+  .diagram-lines { fill: none; stroke: var(--axis); stroke-width: 1.4; }
+  .feature-nodes circle, .feature-node { fill: var(--surface-1); stroke: var(--axis); stroke-width: 1.3; }
+  .model-node, .model-nodes circle { fill: #eef4fc; stroke: #8db4e4; stroke-width: 1.3; }
+  .output-node { fill: #d9e8fb; stroke: var(--series-1); stroke-width: 1.3; }
+  .diagram-text { fill: var(--text-primary); font-size: 10px; }
+  .diagram-label { fill: var(--text-secondary); font-size: 10px; }
+  .sum-symbol { fill: var(--series-1); font-size: 23px; }
+  .model-reason { margin-top: auto; padding: 1.25rem; border-top: 1px solid var(--border); background: var(--wash); flex: 1; }
+  .model-reason > span { font-size: 0.68rem; color: var(--text-secondary); }
+  .model-reason h4 { margin: 0.45rem 0 0.65rem; font-size: 1rem; line-height: 1.4; }
+  .model-reason p { margin: 0; color: var(--text-secondary); font-size: 0.85rem; line-height: 1.6; }
+  @media (max-width: 850px) { .model-comparison { grid-template-columns: 1fr; } .model-card > header { min-height: 0; } figure { width: 100%; max-width: 25rem; align-self: center; } }
+  @media print { .model-card { break-inside: avoid; } }
+</style>

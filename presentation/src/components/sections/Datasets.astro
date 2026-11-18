@@ -1,0 +1,74 @@
+<section class="slide" id="datasets">
+  <header>
+    <div class="kicker">02 · Our data</div>
+    <h2 class="title">Three datasets. One view of departure risk.</h2>
+    <p class="lede">Flight records tell us what happened; weather and runway data add context.</p>
+  </header>
+  <div class="data-sources">
+    <article class="source-card flights">
+      <div class="source-heading"><span class="source-index">01</span><span>Flight history</span></div>
+      <figure class="source-visual" aria-label="Flight records compare scheduled and actual departures to measure delay.">
+        <svg viewBox="0 0 280 120" aria-hidden="true">
+          <path d="M30 65H250" stroke="currentColor" stroke-opacity="0.2" stroke-width="2"/>
+          <path d="M90 48H202m-6-4 6 4-6 4" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <circle cx="90" cy="65" r="7" fill="white" stroke="currentColor" stroke-width="2"/>
+          <circle cx="203" cy="65" r="7" fill="currentColor"/>
+          <text x="146" y="33" text-anchor="middle">Departure delay</text>
+          <text x="90" y="96" text-anchor="middle">Scheduled</text><text x="203" y="96" text-anchor="middle">Actual</text>
+        </svg>
+      </figure>
+      <h3>BTS flight records</h3>
+      <p>Schedules, departure times, airlines and aircraft identifiers.</p>
+      <div class="source-contribution"><span>What we learn</span><strong>Was the flight late?<br />Was the airport already busy?</strong></div>
+      <small>U.S. Bureau of Transportation Statistics</small>
+    </article>
+    <article class="source-card weather">
+      <div class="source-heading"><span class="source-index">02</span><span>Airport weather</span></div>
+      <figure class="source-visual" aria-label="Weather observations describe rain, wind and visibility at the airport.">
+        <svg viewBox="0 0 280 120" aria-hidden="true">
+          <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M55 64H100a15 15 0 0 0-1-30 21 21 0 0 0-39-3 17 17 0 0 0-5 33Z"/><path d="m62 76-5 9m24-9-5 9m24-9-5 9"/><path d="M153 42h47c20 0 20-22 6-22-7 0-10 5-10 9M143 57h75c18 0 18 23 3 23-7 0-10-5-10-9M157 72h25"/></g>
+          <text x="80" y="108" text-anchor="middle">Rain & visibility</text><text x="192" y="108" text-anchor="middle">Wind</text>
+        </svg>
+      </figure>
+      <h3>ASOS reports</h3>
+      <p>Wind, visibility, temperature and precipitation observations.</p>
+      <div class="source-contribution"><span>What we learn</span><strong>Could conditions disrupt<br />the departure?</strong></div>
+      <small>ASOS via Iowa Environmental Mesonet</small>
+    </article>
+    <article class="source-card runways">
+      <div class="source-heading"><span class="source-index">03</span><span>Airport layout</span></div>
+      <figure class="source-visual" aria-label="Runway orientation is combined with wind direction to calculate their relative angle.">
+        <svg viewBox="0 0 280 120" aria-hidden="true">
+          <g transform="translate(98 60) rotate(-28)"><rect x="-63" y="-12" width="126" height="24" rx="2" fill="currentColor" fill-opacity="0.08" stroke="currentColor" stroke-width="1.5"/><path d="M-50 0H50" stroke="currentColor" stroke-dasharray="7 5"/><path d="M-55-8v16m110-16v16" stroke="currentColor" stroke-width="2"/></g>
+          <path d="M212 23v48m-5-8 5 8 5-8" fill="none" stroke="currentColor" stroke-width="2"/>
+          <text x="235" y="40" text-anchor="middle">Wind</text>
+          <path d="M151 31Q184 32 184 62" fill="none" stroke="currentColor" stroke-dasharray="3 4"/>
+          <text x="137" y="108" text-anchor="middle">Wind relative to the runway</text>
+        </svg>
+      </figure>
+      <h3>OurAirports runways</h3>
+      <p>Runway orientations and recorded open or closed status.</p>
+      <div class="source-contribution"><span>What we learn</span><strong>How does the wind align<br />with the runways?</strong></div>
+      <small>OurAirports runway inventory</small>
+    </article>
+  </div>
+</section>
+<style>
+  .data-sources { display: grid; width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.85rem; }
+  .source-card { --source-color: #2a78d6; --source-wash: #eef4fc; display: flex; flex-direction: column; padding: 1rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-1); min-width: 0; }
+  .weather { --source-color: #23816e; --source-wash: #eef7f3; }
+  .runways { --source-color: #7761a8; --source-wash: #f3f0f8; }
+  .source-heading { display: flex; gap: 0.6rem; align-items: center; color: var(--text-secondary); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; }
+  .source-index { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--source-wash); color: var(--source-color); font-size: 0.65rem; font-weight: 600; }
+  .source-visual { color: var(--source-color); background: var(--source-wash); border-radius: 8px; margin: 0.7rem 0 0.85rem; padding: 0.6rem 0.25rem; }
+  svg { display: block; width: 100%; height: auto; aspect-ratio: 280 / 120; }
+  svg text { font-family: inherit; font-size: 12px; fill: currentColor; }
+  h3 { font-size: 1rem; margin: 0 0 0.5rem; line-height: 1.35; }
+  .source-card > p { color: var(--text-secondary); font-size: 0.82rem; line-height: 1.5; margin: 0 0 0.85rem; }
+  .source-contribution { margin-top: auto; padding-top: 0.7rem; border-top: 1px solid var(--border); }
+  .source-contribution span { display: block; font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--source-color); margin-bottom: 0.55rem; }
+  .source-contribution strong { font-weight: 500; font-size: 0.85rem; line-height: 1.45; }
+  small { margin-top: 0.75rem; font-size: 0.65rem; color: var(--muted); line-height: 1.5; }
+  @media (max-width: 600px) { .data-sources { grid-template-columns: 1fr; } .source-visual { max-width: 18rem; width: 100%; align-self: center; } .source-contribution strong br { display: none; } }
+  @media print { .source-card { break-inside: avoid; } }
+</style>
