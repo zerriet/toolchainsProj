@@ -1,34 +1,29 @@
-"""Historical outcome frequencies by airline and flight number.
+"""Timetable baseline: outcome frequencies per (scheduled local hour x carrier).
 
-Fit only on each fold's training data. Unseen flights fall back to their
-origin/destination route, then to the overall training frequencies when the
-route also has no history. Routes use the airport codes available in the data.
+This is what someone reading only the timetable would predict. It is fitted on
+the training months of each fold. A cell never seen in training falls back to
+the carrier's frequencies, then to the overall frequencies.
 """
 
 import numpy as np
 import pandas as pd
 
-FLIGHT_KEYS = ("Reporting_Airline", "Flight_Number_Reporting_Airline")
-ROUTE_KEYS = ("Origin", "Dest")
+KEYS = ("sched_hour_local", "Reporting_Airline")
 
 
-def flight_number_baseline(train: pd.DataFrame, y_train: np.ndarray, test: pd.DataFrame,
-                           n_classes: int) -> np.ndarray:
-    """Historical class probabilities, shape (n_test, n_classes)."""
+def hour_carrier_baseline(train: pd.DataFrame, y_train: np.ndarray, test: pd.DataFrame,
+                          n_classes: int) -> np.ndarray:
+    """Class probabilities for the test rows, shape (n_test, n_classes)."""
     onehot = pd.DataFrame(np.eye(n_classes)[y_train], index=train.index)
+    keys = train[list(KEYS)].astype(str)
+    cell = onehot.groupby([keys[k] for k in KEYS]).mean()
+    carrier = onehot.groupby(keys["Reporting_Airline"]).mean()
     overall = onehot.mean().to_numpy()
 
-    def frequencies(keys: tuple[str, ...]) -> np.ndarray:
-        train_keys = train[list(keys)].astype(str)
-        historical = onehot.groupby([train_keys[k] for k in keys]).mean()
-        test_keys = pd.MultiIndex.from_frame(test[list(keys)].astype(str))
-        return historical.reindex(test_keys).to_numpy()
-
-    probs = frequencies(FLIGHT_KEYS)
-    by_route = frequencies(ROUTE_KEYS)
-    probs = np.where(np.isnan(probs), by_route, probs)
-    return np.where(np.isnan(probs), overall, probs)
-
-
-# Preserve imports used by existing notebooks and scripts.
-hour_carrier_baseline = flight_number_baseline
+    test_keys = test[list(KEYS)].astype(str)
+    idx = pd.MultiIndex.from_frame(test_keys)
+    probs = cell.reindex(idx).to_numpy()
+    by_carrier = carrier.reindex(test_keys["Reporting_Airline"]).to_numpy()
+    probs = np.where(np.isnan(probs), by_carrier, probs)
+    probs = np.where(np.isnan(probs), overall, probs)
+    return probs

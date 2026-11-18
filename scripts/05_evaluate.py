@@ -28,7 +28,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.dataset import tier_columns
-from src.ml_model.baselines import flight_number_baseline
+from src.ml_model.baselines import hour_carrier_baseline
 from src.ml_model.folds import load_table, monthly_folds
 from src.ml_model.metrics import day_bootstrap, scores
 from src.ml_model.models import make_hgb, make_lr
@@ -50,7 +50,7 @@ def feature_sets() -> dict[str, list[str]]:
 def run_fold(df, fold, task, selection):
     y = make_labels(df[TARGET].to_numpy(), task)
     tr, te = fold.train_index, fold.test_index
-    out = {"baseline": flight_number_baseline(df.loc[tr], y[tr], df.loc[te], n_classes(task))}
+    out = {"baseline": hour_carrier_baseline(df.loc[tr], y[tr], df.loc[te], n_classes(task))}
     for name, cols in feature_sets().items():
         X_tr, X_te = df.loc[tr, cols], df.loc[te, cols]
         out[f"lr__{name}"] = make_lr(cols, **selection["lr"]).fit(X_tr, y[tr]).predict_proba(X_te)

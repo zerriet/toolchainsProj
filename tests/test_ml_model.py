@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.ml_model.baselines import flight_number_baseline
+from src.ml_model.baselines import hour_carrier_baseline
 from src.ml_model.folds import monthly_folds
 from src.ml_model.metrics import brier, scores
 from src.ml_model.tasks import make_labels
@@ -39,29 +39,12 @@ def test_fold_drops_training_rows_whose_label_was_not_known_yet():
     assert fold.train_index.tolist() == [0]  # row 1 departed after February's first cutoff
 
 
-def test_baseline_uses_flight_then_route_then_overall():
-    train = pd.DataFrame({
-        "Reporting_Airline": ["AA", "AA", "DL", "AA"],
-        "Flight_Number_Reporting_Airline": ["100", "100", "100", "200"],
-        "Origin": ["PIT"] * 4,
-        "Dest": ["JFK", "JFK", "JFK", "BOS"],
-    }, index=[10, 20, 30, 40])
-    test = pd.DataFrame({
-        "Reporting_Airline": ["AA", "DL", "UA", "UA"],
-        "Flight_Number_Reporting_Airline": ["100", "100", "999", "999"],
-        "Origin": ["PIT", "PIT", "PIT", "JFK"],
-        "Dest": ["JFK", "JFK", "JFK", "PIT"],
-    }, index=[7, 3, 9, 1])
-    for n_classes in (2, 3):
-        y = np.array([1, 0, n_classes - 1, 0])
-        probs = flight_number_baseline(train, y, test, n_classes)
-        outcomes = np.eye(n_classes)[y]
-        expected = np.array([
-            outcomes[:2].mean(axis=0), outcomes[2],
-            outcomes[:3].mean(axis=0), outcomes.mean(axis=0),
-        ])
-        np.testing.assert_allclose(probs, expected)
-        np.testing.assert_allclose(probs.sum(axis=1), 1)
+def test_baseline_falls_back_to_carrier_then_overall():
+    train = pd.DataFrame({"sched_hour_local": [8, 8, 9], "Reporting_Airline": ["AA", "AA", "DL"]})
+    y = np.array([1, 0, 1])
+    test = pd.DataFrame({"sched_hour_local": [8, 10, 7], "Reporting_Airline": ["AA", "AA", "UA"]})
+    p = hour_carrier_baseline(train, y, test, 2)[:, 1]
+    assert p.tolist() == pytest.approx([0.5, 0.5, 2 / 3])
 
 
 def test_multiclass_scores_imply_late_probability():
