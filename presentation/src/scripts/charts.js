@@ -27,7 +27,9 @@ function hydrate(source, key) {
     plugins.valueLabels = { format: (v) => fixed(v) };
   const callbacks = (plugins.tooltip.callbacks = {});
   callbacks.title = (items) => (items.length ? items[0].label : "");
-  callbacks.label = (item) => `${fixed(item.parsed.y)}  ${item.dataset.label}`;
+  // Horizontal bars (indexAxis "y") carry their value on x; parsed.y is the row index.
+  const valueAxis = config.options.indexAxis === "y" ? "x" : "y";
+  callbacks.label = (item) => `${fixed(item.parsed[valueAxis])}  ${item.dataset.label}`;
   if (key === "over-time-1")
     callbacks.label = (item) =>
       `${percent(item.parsed.y)}  ${item.dataset.label}`;

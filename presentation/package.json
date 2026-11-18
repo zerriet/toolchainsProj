@@ -7,7 +7,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "test": "node tests/parity.mjs"
+    "sync-data": "node tools/sync-data.mjs"
   },
   "dependencies": {
     "astro": "^6.0.0",

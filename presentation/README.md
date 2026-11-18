@@ -47,3 +47,13 @@ npm test
 ```
 
 The browser check serves the original and production build locally, using the same local Chart.js version for both. It checks all 12 sections, content, section dimensions, all eight chart canvases, chart/table toggles, Explore filters/reset, every Over time metric, widths of 390/760/1440 pixels, print layout, no-JavaScript tables, and browser errors. Screenshots, a PDF and a JSON report are written to `/tmp/presentation-astro-verification` (override with `ARTIFACT_DIR`).
+
+## Data and fallback (R28)
+
+- `src/chart-data/flights.json` holds one row per test flight, so it is
+  gitignored. Rebuild it from the local export with `npm run sync-data`
+  (after `scripts/10_export_dashboard.py`).
+- Slide numbers and `charts.json`/`time.json` are a snapshot of the R26
+  20-month export (70,055 flights). The LLM slide uses the full-cohort Gemma run;
+  its 60+ min bullet is from the exploratory sample until that run completes.
+- Fallback deck: `UI/presentation/` (open `UI/index.html`), data-driven and tested.

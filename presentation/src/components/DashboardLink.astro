@@ -1,5 +1,7 @@
 ---
 const dashboardUrl = "https://ashy-smoke-0a5d3e200.3.azurestaticapps.net";
+const base = import.meta.env.BASE_URL.endsWith("/") ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+const qrSrc = `${base}images/dashboard-qr.png`;
 ---
 <aside class="dashboard-access" aria-label="Full result dashboard">
   <div class="dashboard-copy">
@@ -9,7 +11,7 @@ const dashboardUrl = "https://ashy-smoke-0a5d3e200.3.azurestaticapps.net";
     <a class="dashboard-button" href={dashboardUrl} target="_blank" rel="noopener noreferrer">Open the full result dashboard <span aria-hidden="true">↗</span></a>
     <a class="dashboard-url" href={dashboardUrl} target="_blank" rel="noopener noreferrer">ashy-smoke-0a5d3e200.3.azurestaticapps.net</a>
   </div>
-  <a class="dashboard-qr" href={dashboardUrl} target="_blank" rel="noopener noreferrer" aria-label="Open the full result dashboard, also available by scanning this QR code"><img src="/images/dashboard-qr.png" width="144" height="144" alt="QR code linking to the full result dashboard" loading="lazy" /><span>Scan to explore</span></a>
+  <a class="dashboard-qr" href={dashboardUrl} target="_blank" rel="noopener noreferrer" aria-label="Open the full result dashboard, also available by scanning this QR code"><img src={qrSrc} width="144" height="144" alt="QR code linking to the full result dashboard" loading="lazy" /><span>Scan to explore</span></a>
 </aside>
 <style>
   .dashboard-access { max-width: 69rem; margin: 2.5rem auto 0; padding: 1.75rem 2rem; display: flex; align-items: center; justify-content: space-between; gap: 2rem; border: 1px solid #ccddf2; border-radius: 12px; background: #eef4fc; }

@@ -10,13 +10,13 @@ const history = [false, true, false, false, false, false, true, false];
   </header>
 
   <div class="baseline-examples">
-    <figure class="baseline-example" aria-label="Historical baseline example: two of eight past flights were late, giving 25 percent delay probability. Without flight history, use the route average.">
+    <figure class="baseline-example" aria-label="Historical baseline example: two of eight past flights by this airline at this scheduled hour were late, giving 25 percent delay probability. Without history for that hour, use the airline average.">
       <figcaption>
-        <span class="ws-label">01 · Historical baseline · initial proposal</span>
-        <h3>Count how often this flight was late</h3>
+        <span class="ws-label">01 · Historical baseline · hour × carrier</span>
+        <h3>Count how often this airline was late at this hour</h3>
       </figcaption>
       <div class="example-step">
-        <span class="step-label">Past departures · flight AB123</span>
+        <span class="step-label">Past departures · Southwest, 7 AM slot</span>
         <div class="flight-history">
           {history.map(late => <span class:list={["flight-dot", { late }]} aria-label={late ? "Late" : "On time"}>{late ? "L" : "✓"}</span>)}
         </div>
@@ -24,13 +24,13 @@ const history = [false, true, false, false, false, false, true, false];
       </div>
       <div class="example-arrow" aria-hidden="true">↓</div>
       <div class="example-result"><span>2 late flights ÷ 8 past departures</span><strong>25% <small>chance of delay</small></strong></div>
-      <div class="fallback-path"><span class="fallback-question">No history for AB123?</span><span aria-hidden="true">↓</span><div class="example-step"><span class="step-label">Use its route · PIT → JFK</span><p>20 of 100 past flights were late</p><strong class="fallback-value">20% <small>route delay rate</small></strong></div></div>
+      <div class="fallback-path"><span class="fallback-question">No history for that hour?</span><span aria-hidden="true">↓</span><div class="example-step"><span class="step-label">Use the airline overall · Southwest</span><p>20 of 100 past flights were late</p><strong class="fallback-value">20% <small>airline delay rate</small></strong></div></div>
     </figure>
 
     <figure class="baseline-example" aria-label="LLM in-context learning example: labeled past flights and a new flight are supplied in a prompt. The LLM returns an estimated delay probability.">
       <figcaption>
         <span class="ws-label">02 · LLM baseline · in-context learning</span>
-        <h3>Show examples, then ask for a probability</h3>
+        <h3>Describe the flight, then ask for a probability</h3>
       </figcaption>
       <div class="example-step prompt-box">
         <span class="step-label">One prompt</span>
@@ -39,7 +39,7 @@ const history = [false, true, false, false, false, false, true, false];
         <div class="prompt-query"><span class="step-label">New flight · outcome hidden</span><p>Afternoon · rain · plane ready</p><strong>What is the probability of a ≥15 min delay?</strong></div>
       </div>
       <div class="example-arrow" aria-hidden="true">↓</div>
-      <div class="llm-node">LLM <span>learns from the examples in its prompt</span></div>
+      <div class="llm-node">LLM <span>examples are optional; our final setting uses none</span></div>
       <div class="example-arrow" aria-hidden="true">↓</div>
       <div class="example-result"><span>Estimated probability for the new flight</span><strong>30% <small>chance of delay</small></strong></div>
     </figure>
