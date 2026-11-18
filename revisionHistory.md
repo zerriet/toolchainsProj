@@ -522,6 +522,8 @@ Later round: 6 validation gates, 7 SHA256 and DuckDB reports, 8 extra tiers,
   submission.
 - *QR hover:* the "Full result dashboard" block's QR enlarges 2.6× on hover or
   keyboard focus (144 → 374 px) so the room can scan it; no effect in print;
-  respects reduced-motion settings.
+  respects reduced-motion settings. The block now closes the deck (moved after
+  "month by month"). The two corner QR panels also enlarge 3.5× on hover or focus,
+  each from its own corner, staying on screen.
 - *Credit:* the deck and its floating QR design remain Charlie Chan's work
   (R28); these are integration changes.
