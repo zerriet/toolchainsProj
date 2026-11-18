@@ -55,6 +55,10 @@ export function Nav() {
       <div className="order-last -mx-1 flex w-full gap-1 overflow-x-auto whitespace-nowrap pr-8 [mask-image:linear-gradient(to_right,black_85%,transparent)] md:order-none md:mx-0 md:w-auto md:pr-0 md:[mask-image:none]"
         style={{ scrollbarWidth: "none" }}
       >
+      {/* The team's presentation deck (Astro, ../presentation), built into /presentation/. */}
+      <a href="/presentation/" className="rounded px-2.5 py-1 text-sm" style={{ color: "var(--text-secondary)" }}>
+        Presentation
+      </a>
       {PAGES.map((page) => {
         const active = page.href === "/" ? normalized === "/" : normalized.startsWith(page.href);
         return (

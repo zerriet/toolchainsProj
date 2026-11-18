@@ -27,6 +27,7 @@ const bytes = all.reduce((total, path) => total + statSync(path).size, 0);
 for (const banned of ["flights_binary.json", "data.js"]) {
   if (all.some((path) => path.endsWith(`/data/${banned}`))) fail(`out/data/${banned} must not be published`);
 }
+if (all.some((path) => /\/_astro\/flights-[^/]*\.json$/.test(path))) fail("the presentation deck's per-flight file must not be published");
 const home = root.split("/").slice(0, 3).join("/"); // e.g. /Users/name
 for (const path of all.filter((p) => /\.(json|html|js|txt)$/.test(p))) {
   const text = readFileSync(path, "utf8");

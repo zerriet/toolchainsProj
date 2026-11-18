@@ -393,3 +393,103 @@ Later round: 6 validation gates, 7 SHA256 and DuckDB reports, 8 extra tiers,
   verify flight/outcome/fold/protocol alignment (including the MLP seed ensemble),
   then regenerate exports from that run. This change does not fabricate missing
   months or claim the historical study was rerun locally.
+
+### R26 — 2026-11-17 — Mark (with Codex, then Claude) — one verified 20-month test cohort
+
+- *Why:* the PR #7 review (R25) found the presentation compared models from
+  different test samples (12-month export vs the documented 20-month study).
+  Instead of labelling them apart, every model was re-run on one cohort.
+- *Data:* downloads and preparation extended to 2026-08 (154,827 departures);
+  settings re-selected on 2024 only.
+- *Cohort checks:* stable flight IDs (`src/ml_model/cohort.py`); each result
+  family records a fingerprint of flight IDs, dates and observed delays.
+  Exports refuse missing months, different flights or changed outcomes.
+- *Results (2025-01 to 2026-08, 70,055 flights, ROC-AUC, late ≥ 15 min):*
+  baseline 0.708, logistic regression 0.792, MLP (3 seeds) 0.823, boosted
+  trees 0.828. These reproduce MODELING_RESULTS.md, so the ML findings are unchanged.
+- *LLM, full cohort:* `08_llm_icl.py --all-test-flights` scores Gemma 4 26B
+  (no examples, thinking off; fixed in advance, informed by R19) on every test
+  flight. Binary: **0.733 (0.727–0.739)**, 0.090–0.099 below trees, 0% unparsed.
+  The R19 sample's 0.785 (0.751–0.820) for the same setting does not hold on the
+  full set; the likely causes are choosing the setting on the sampled test flights and
+  equal-per-month sampling. The 60+ min task is still running (ETA ~05:00 on 2026-11-18).
+- *Export:* `10_export_dashboard.py --unified` keeps full probability precision,
+  which fixes R25's known `lr__t4_LEAKY` log-loss parity failure without
+  loosening tolerances. `11_sync_results.py` runs the pipeline resumably;
+  `12_verify_results.py` signs off.
+- *Interruption:* the Codex session ended mid-inference; the run resumed from
+  1,961 saved replies (prompt fingerprint unchanged). See `results/synchronized/status.json`.
+- *Commit:* `3519aad` on `fix/xinran-results-review`.
+
+### R27 — 2026-11-17 — Mark (with Claude) — public, phone-friendly dashboard
+
+- *Hosting:* Azure Static Web Apps (free tier), deployed from a laptop; the repo
+  stays private. https://ashy-smoke-0a5d3e200.3.azurestaticapps.net
+- *Aggregates only:* `10_export_dashboard.py --public` writes summaries plus
+  `explore_slices.json` (47 one-filter slices). No per-flight file or flight
+  IDs. `npm run build:public` fails if any flight-level data, flight IDs or local paths
+  appear. Slice metrics match the browser's own calculations (`lib/slices.test.ts`).
+- *Pages:* public Explore uses one filter at a time; the LLM page shows the
+  full-cohort comparison with intervals ("pending" until each task completes);
+  the leaky control is hidden in public Explore but kept in the Overview/Tiers tiles.
+- *Phones:* two-row scrolling navigation, stacked metric lists instead of wide
+  tables, short tier labels, narrower bar-label columns. Checked at 390 px on desktop
+  and on a real phone.
+- *QR:* `UI/presentation/assets/dashboard-qr.png`, also on the HTML deck's closing slide.
+- *Commit:* `9fa24d2` on `feat/public-dashboard`.
+
+### R28 — 2026-11-17 — Charlie Chan (Astro deck); Mark (with Claude) (integration) — Charlie's Astro deck adopted for submission
+
+- *Credit:* the Astro presentation stack (`presentation/`: framework choice,
+  slide design, the team/workstream/infrastructure/data-preparation/baselines/ML
+  sections, chart rendering, Explore worker) is **Charlie Chan's work and
+  contribution**. Commit `6c6b268` carries Charlie's deck unchanged and is
+  authored by Charlie; the integration below is in separate commits.
+- *Decision:* submit Charlie's Astro deck (PR #9, `presentation/`); the HTML
+  deck (`UI/presentation/`) stays as the fallback. PR #9 itself was not merged:
+  it also swapped the baseline model, kept sampled LLM numbers and committed
+  per-flight data.
+- *Ported:* the `presentation/` folder from `charlie/presentation` only. Not
+  ported: the change to `src/ml_model/baselines.py`, `05_evaluate.py` and their
+  tests (flight-number baseline). The proposal specifies hour × carrier;
+  flight-number scored 0.635 vs 0.708 on the same 70,055 flights.
+- *Checked:* every ML number in the deck matches the R26 export (models, tiers,
+  leaky 0.889, three-class lines, month by month).
+- *LLM slide:* main chart and table now use the full cohort (Gemma 0.733,
+  baseline 0.708, LR 0.792, trees 0.828, with intervals). The thinking-budget and
+  60+ min LLM results remain, clearly labelled as an exploratory sample
+  (100 / 500 flights) until the full 60+ min run completes.
+- *Fixes:* the Baselines slide now explains hour × carrier (it described the
+  flight-number method), and its LLM panel says examples are optional and the
+  final setting uses none; horizontal-bar tooltips read `parsed.x` (they showed
+  row indices, the R25 bug again); the "your-site.example" placeholder became the
+  real dashboard QR and address.
+- *Data hygiene:* `src/chart-data/flights.json` (70,055 rows) is gitignored and
+  rebuilt locally with `npm run sync-data`; the broken `npm test` (missing
+  `tests/parity.mjs`) was removed.
+- *Verified:* `astro build` succeeds with no console errors; the full deck prints to
+  a 20-page PDF.
+- *Team decisions (2026-11-17):* the baseline stays hour × carrier. The
+  submission is a PDF of this deck; the 60+ min full-cohort LLM result updates
+  only the live dashboard, and the PDF keeps the exploratory label.
+- *Commits:* `6c6b268` (Charlie's deck), `c24c2ca` (slide fixes, hosted mode),
+  on `feat/astro-deck`.
+- *Follow-ups:* generate `charts.json`/`time.json` and the slide numbers from
+  the export, not by hand; restore browser checks.
+
+### R29 — 2026-11-17 — Mark (with Claude) — presentation tab on the public site
+
+- *What:* the dashboard nav has a **Presentation** tab serving Charlie's deck at
+  `/presentation/`. `npm run build:public` builds the deck with
+  `DECK_BASE=/presentation PUBLIC_DECK_HOSTED=1` (`UI/scripts/add-presentation.mjs`).
+- *Data:* `charts.json` and `time.json` (aggregates) are deployed. The per-flight
+  `flights.json` is **not**: the Azure site is public (anyone with the
+  link), so the hosted deck hides the per-flight Explore filters and links to the
+  dashboard's pre-computed Explore tab. The deck's per-flight file is stripped
+  after the build, and `finish-public-build.mjs` refuses it; on the live site it returns 404.
+- *Verified live:* 13 slides and 8 charts, both QR images load, the Explore link
+  works, no console errors, desktop and 390 px phone. Site 2.04 MB.
+- *Option if per-flight Explore must be hosted:* restrict `/presentation/*` with
+  Static Web Apps authentication (invited team role) or a paid password-protected
+  plan; not done.
+- *Commit:* "Serve the presentation deck as a tab of the public dashboard" on `feat/astro-deck`.
