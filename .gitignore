@@ -32,3 +32,6 @@ resources/
 # Submission build: the zip and the 250 MB LLM call log are built locally, not committed
 dist/
 llm/calls.jsonl
+llm/exploratory/calls.jsonl
+llm/exploratory/original/raw.jsonl
+report/andrewExploratoryNumbers/

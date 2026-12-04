@@ -556,3 +556,23 @@ Later round: 6 validation gates, 7 SHA256 and DuckDB reports, 8 extra tiers,
   PR #9), and the HTML fallback deck stays in `UI/presentation/`. PR #8's move of
   the HTML deck, its toolbar removal and its README/docstring edits are superseded
   (`git merge -s ours`), because they apply to a deck that is now the fallback.
+
+### R32 — 2026-12-04 — Mark (with Claude) — submission package (branch `feat/submission-package`)
+
+- *Zip:* `scripts/make_submission.py` builds `dist/team17_submission.zip`
+  (tracked code, README, `pyproject.toml`, `uv.lock`, `data/clean/`, small raw
+  files, `llm/`), with a secret scan, path sanitising and the 500 MB check.
+- *Reproduce:* `scripts/reproduce_results.py` refits every trained model from
+  `data/clean/` and recomputes all LLM numbers from the logged calls (no
+  download, API key or Ollama). Verified end to end: 84/84 reported numbers
+  matched, figures byte-identical; the exploratory study's 8 quoted numbers
+  also recompute exactly.
+- *Raw data:* `data/raw/SHA256SUMS` for all 49 files; BTS (1.1 GB) is fetched
+  by `01_download.py` (a re-download of 2023-01 was byte-identical). The model
+  input moved from `data/processed/` to `data/clean/`.
+- *LLM calls:* `llm/calls.jsonl` (140,110 full-cohort calls; replayed prompts
+  12/12 identical token counts) and `llm/exploratory/` (Andrew Liao's 20,981
+  calls; seeded sampling reproduces his test rows, replayed prompts 9/9
+  identical token counts; 519 forced follow-ups not reconstructable). Labels are
+  the observed BTS outcomes (team decision: sufficient as the check set).
+- *README:* "For graders" section; team table matches the report.

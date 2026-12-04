@@ -11,7 +11,8 @@ Steps
   2. Refit the trained models: 2024 selection, monthly evaluation (binary and
      three-class), the three-seed MLP and the permutation/group analysis.
   3. Recompute the LLM results from llm/calls.jsonl with the same results script
-     as the original run (09_llm_results.py), including day-bootstrap intervals.
+     as the original run (09_llm_results.py), including day-bootstrap intervals,
+     and the exploratory study's numbers from llm/exploratory/calls.jsonl.
   4. Compare every reported metric with docs/modeling/CURRENT_RESULTS.json.
   5. Rebuild the figures and the dashboard data.
 
@@ -109,6 +110,7 @@ def compare(reference: dict) -> list[str]:
                 continue
             for m in (metric, f"{metric}_lo", f"{metric}_hi"):
                 checks.append((f"Gemma {task} {m}", row[m], got.loc[row["model"], m]))
+    checks += exploratory_checks()
     failures = []
     print(f"\n{'check':<48}{'reported':>10}{'reproduced':>12}")
     for name, want, got in checks:
@@ -117,6 +119,48 @@ def compare(reference: dict) -> list[str]:
         if not ok:
             failures.append(name)
     return failures
+
+
+# Andrew Liao's exploratory study (llm/exploratory/), as quoted in the report and talk.
+EXPLORATORY = {"Gemma 26B, no examples (1,000 flights)": ("gemma4-26b__k0_think-off", None, 0.785),
+               "  95% CI low": ("gemma4-26b__k0_think-off", "lo", 0.751),
+               "  95% CI high": ("gemma4-26b__k0_think-off", "hi", 0.820),
+               "Gemma 26B, thinking 1,024 (100 flights)": ("gemma4-26b__k0_think-1024", None, 0.792),
+               "Gemma 26B, thinking off (same 100 flights)": ("gemma4-26b__k0_think-off@100", None, 0.709)}
+SAMPLE_REFS = {"hgb__t4_weather": 0.866, "lr__t4_weather": 0.821, "baseline": 0.739}
+
+
+def exploratory_checks() -> list[tuple[str, float, float]]:
+    """Recompute the exploratory numbers from llm/exploratory/calls.jsonl (no Ollama)."""
+    import importlib.util
+    import numpy as np
+    from sklearn.metrics import roc_auc_score
+
+    spec = importlib.util.spec_from_file_location("llm09", ROOT / "scripts/09_llm_results.py")
+    llm09 = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(llm09)
+    calls = pd.read_json(ROOT / "llm/exploratory/calls.jsonl", lines=True)
+    calls["p"] = calls["parsed"].map(lambda d: d["p_late15"]).astype(float).fillna(calls["base_rate"])
+    ref = pd.read_parquet(ROOT / "results/binary/predictions.parquet")
+    think_rows = set(calls.loc[calls["config"] == "gemma4-26b__k0_think-1024", "table_row"])
+    checks = []
+    for name, (config, part, want) in EXPLORATORY.items():
+        subset = config.endswith("@100")
+        g = calls[calls["config"] == config.removesuffix("@100")]
+        if subset:
+            g = g[g["table_row"].isin(think_rows)]
+        y, p = g["label"].to_numpy(), g["p"].to_numpy()
+        if part is None:
+            got = roc_auc_score(y, p)
+        else:
+            days = ref.loc[g["table_row"], "FlightDate"].astype(str).to_numpy()
+            got = llm09.day_ci(days, y, np.column_stack([1 - p, p]), "roc_auc", 300)[0 if part == "lo" else 1]
+        checks.append((f"exploratory {name}", want, got))
+    rows = calls.loc[calls["config"] == "gemma4-26b__k0_think-off", "table_row"].to_numpy()
+    y = calls.loc[calls["config"] == "gemma4-26b__k0_think-off", "label"].to_numpy()
+    for model, want in SAMPLE_REFS.items():
+        checks.append((f"exploratory sample {model}", want, roc_auc_score(y, ref.loc[rows, f"{model}__p1"])))
+    return checks
 
 
 def main() -> None:

@@ -51,7 +51,7 @@ recomputed from the logged calls above. To re-run inference itself, install
 |---|---|
 | `data/raw/` | ASOS + runways as received, `SHA256SUMS` for all raw files incl. BTS |
 | `data/clean/` | `pit_departures.parquet` (154,827 departures, the model input), manifest, row counts |
-| `llm/` | `calls.jsonl` (140,110 calls), system prompts, run configs; see [`llm/README.md`](llm/README.md) |
+| `llm/` | `calls.jsonl` (140,110 full-cohort calls) and `exploratory/` (20,981 calls of the earlier sampled study); view any prompt with `uv run python scripts/show_llm_prompt.py <call_id>`; see [`llm/README.md`](llm/README.md) |
 | `docs/modeling/CURRENT_RESULTS.json` | Every reported number with cohort and code fingerprints |
 | `report/`, `presentation/`, `UI/` | Written report, presentation deck, results dashboard |
 

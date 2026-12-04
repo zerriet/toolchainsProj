@@ -51,3 +51,44 @@ day-bootstrap 95% intervals, `scripts/09_llm_results.py`):
 | 60+ min, ROC-AUC | 0.712 (0.703–0.721) | 0.833 |
 
 Recompute both without Ollama: `uv run python scripts/reproduce_results.py`.
+
+## Exploratory study (`exploratory/`)
+
+Andrew Liao's earlier study, behind the exploratory numbers in the report and
+talk: **20,981 binary calls**, five Gemma 4 sizes (e2b, E4B, 12b, 26b, 31b) on
+1,000 sampled test flights (50 per month, 2025-01..2026-08) with 0–256 labelled
+examples, plus thinking budgets on 100-flight subsets. Written by
+`scripts/14_export_exploratory_llm_calls.py` from his files as received
+(`exploratory/original/`).
+
+| File | Contents |
+|---|---|
+| `calls.jsonl` | One line per call, same fields as above. Examples are referenced (`examples_ref`: month, first k) instead of repeated |
+| `example_sets.json` | Each month's 256 example flights (CSV row, label), in prompt order |
+| `system_prompts.json`, `run_config.json` | System prompts by SHA-256; the run's settings and test rows |
+| `original/` | The study's `raw.jsonl` and `run_config.json` exactly as received |
+
+Print any call's full prompt: `uv run python scripts/show_llm_prompt.py explore-01234`.
+
+- **Provider:** Ollama, local, no API key. Server version and model digests were
+  not recorded by the original run. Requests: `temperature 0`, `num_ctx 65536`.
+- **Dates:** 2026-11-14 to 2026-11-15 (revisionHistory R18–R19); per-call
+  timestamps were not logged.
+- **Prompts rebuilt and checked:** the seeded sampling reproduces the run's
+  recorded test rows exactly, and 9/9 replayed prompts (0, 4 and 16 examples)
+  match the logged prompt token counts.
+- **Not reconstructable:** 519 thinking calls whose budget ran out were re-asked
+  with the model's own thinking appended; that thinking was not logged, so only
+  the first request and the final reply are recorded (`forced_followup`).
+- **Checked against:** the observed BTS outcome of each flight (`label`). 3 of
+  20,981 replies were unreadable and fall back to the training late rate.
+
+| Gemma 4 26B on the sample | ROC-AUC |
+|---|---|
+| No examples (1,000 flights) | 0.785 (0.751–0.820) |
+| 4 / 16 / 64 / 256 examples | 0.751 / 0.719 / 0.714 / 0.712 |
+| Thinking off → 1,024-token budget (100 flights) | 0.709 → 0.792 |
+| Trees / LR / baseline, same 1,000 flights | 0.866 / 0.821 / 0.739 |
+
+The fixed setting for the full-cohort run (26B, no examples, thinking off) came
+from this study; on all 70,055 flights it scores 0.733 (above).

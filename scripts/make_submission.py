@@ -23,7 +23,7 @@ PREFIX = "team17_flight_delays"
 LIMIT_MB = 500
 EXTRA = [*sorted((ROOT / "data/clean").glob("*")), *sorted((ROOT / "data/raw/asos").rglob("*.parquet")),
          ROOT / "data/raw/runways.csv", *sorted((ROOT / "data/quarantine").glob("*.parquet")),
-         *sorted((ROOT / "llm").glob("*"))]
+         *sorted((ROOT / "llm").rglob("*"))]
 SECRET_FILES = re.compile(r"(^|/)(\.env(\..*)?|.*\.pem|.*\.key|id_rsa.*|credentials.*|\.netrc)$")
 SECRET_TEXT = re.compile(
     r"AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{30,}|xox[bpa]-[A-Za-z0-9-]{10,}"
