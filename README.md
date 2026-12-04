@@ -57,15 +57,16 @@ recomputed from the logged calls above. To re-run inference itself, install
 
 ## Team and responsibilities
 
-Responsibilities below follow the project proposal; update them if the team
-changes ownership.
+As in the report's work distribution:
 
-| Workstream | Team members |
+| Team member | Led / worked on |
 |---|---|
-| Data pipeline | Charlie Chan and Mark |
-| Modelling | Andrew Liao and Xinran Li |
-| LLM extension (optional) | Andrew Liao |
-| Presentation and written report | Whole team |
+| Charlie Chan | Repository structure and shared Python environment; led the data download and preprocessing pipeline (flight, weather and runway records, validation, cleaning, the Parquet departure table) |
+| Xinran Li | Led the machine-learning workstream: logistic regression, the neural network and gradient-boosted trees, and the feature-tier comparison |
+| Andrew Liao | Led the LLM baseline: Gemma 4 prompts, in-context example selection, and comparison with the other models on the same test flights |
+| Mark Tan | First validated data pipeline and its leakage rules; thread-oversubscription fix in hyperparameter search; final 20-month evaluation on one shared test cohort; public results dashboard |
+
+All four contributed to the presentation and written report.
 
 ## How to run
 
