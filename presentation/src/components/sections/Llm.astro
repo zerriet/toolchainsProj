@@ -81,8 +81,8 @@
           intervals).
         </li>
         <li>
-          <strong>60+ min delays (exploratory sample, 500 flights):</strong> 26B
-          0.721 vs trees 0.849 and baseline 0.685.
+          <strong>60+ min delays (full test set):</strong> Gemma 26B 0.712
+          (0.703–0.721) vs boosted trees 0.833 and baseline 0.688.
         </li>
         <li>
           <strong>Takeaway:</strong> on structured tabular data, a small trained
@@ -90,20 +90,18 @@
         </li>
       </ul>
       <div class="notice warning">
-        ⚠ Exploratory: the 60+ min and thinking results come from an earlier
-        sample whose best setting was picked on its own test flights. The full
-        60+ min evaluation on all 70,055 flights is running; the live dashboard
-        will show it when complete. The sample's 0.785 for 26B does not carry
-        over to the full test set (0.733).
+        ⚠ Exploratory: the sample results come from an earlier study whose best
+        setting was picked on its own test flights. The sample's 0.785 for 26B
+        does not carry over to the full test set (0.733).
       </div>
     </div>
   </div>
   <p class="evidence slice-note">
     Source: scripts/08_llm_icl.py --all-test-flights and 09_llm_results.py
-    (main comparison); Andrew Liao's exploratory study, revisionHistory.md R19
-    (sample bullets) · Evaluation period: 2025-01 to 2026-08 · Sample size:
-    70,055 flights for the main comparison; exploratory: 1,000 (two classes),
-    100 (thinking), 500 (three classes) · Metric definitions: ROC-AUC with 95%
+    (full test set, llm/calls.jsonl); Andrew Liao's exploratory study,
+    llm/exploratory/ (sample bullet) · Evaluation period: 2025-01 to 2026-08 ·
+    Sample size: 70,055 flights for both tasks; exploratory: 1,000 (two classes),
+    100 (thinking) · Metric definitions: ROC-AUC with 95%
     intervals resampling whole days
   </p>
 </section>

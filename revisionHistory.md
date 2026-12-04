@@ -575,4 +575,8 @@ Later round: 6 validation gates, 7 SHA256 and DuckDB reports, 8 extra tiers,
   calls; seeded sampling reproduces his test rows, replayed prompts 9/9
   identical token counts; 519 forced follow-ups not reconstructable). Labels are
   the observed BTS outcomes (team decision: sufficient as the check set).
+- *Deck source:* the LLM slide's 60+ min bullet now uses the full-cohort
+  result (Gemma 0.712 [0.703, 0.721] vs trees 0.833, baseline 0.688); the
+  500-flight three-class sample (0.721) had no logged calls in the package.
+  The submitted PDF is unchanged.
 - *README:* "For graders" section; team table matches the report.
