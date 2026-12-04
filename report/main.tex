@@ -1,0 +1,316 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+
+\title{Is Your Flight Already Late?}
+\author{Group 17: Charlie Chan, Xinran Li, Andrew Liao, Mark Tan}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Introduction}
+
+This project predicts the probability of a flight departing from Pittsburgh International
+Airport (PIT) will leave at least 15 minutes after its scheduled departure.
+We make each prediction 2 hours before the scheduled departure using information
+available at that time. We select different ML models and compare them with 2 baselines
+we proposed. In the end, we conclude that the model proposed outperforms both
+baselines and proved to be effective in predicting the delay rate.
+
+\section{Data}
+
+Flight and weather records span January 2023 through August 2026.
+\textbf{U.S. Bureau of Transportation Statistics flight records} provide
+schedules, departure outcomes, and aircraft IDs for linking flight legs.
+\textbf{ASOS reports}
+from the Iowa Environmental Mesonet provide PIT weather observations.
+\textbf{OurAirports runway headings} let us calculate wind alignment.
+
+\subsection{Data preparation}
+
+We validated required fields, data types, and value ranges in the raw records.
+We kept flights arriving at or departing from PIT and converted flight times
+to UTC. For ASOS weather reports, we removed exact duplicates and set aside
+conflicting reports from the same station and minute.
+
+We then built addition features from the flight schedule, recent PIT
+activity, inbound aircraft status, and joined the latest eligible weather
+report. The final dataset has one row per operated PIT departure, with
+cleaned flight, weather, airport information.
+
+\subsection{Data splitting}
+We never shuffle flights, since delays cluster by day and season. We use
+rolling-origin monthly folds with an expanding window: each fold tests one
+month and trains on every earlier flight whose outcome was known at that
+month's first prediction cutoff, with encoders, imputers and scalers fitted
+on the training rows only. \textbf{2023} (41,565 flights) is training
+history only. \textbf{2024} (12 folds, 43,207 flights) is the validation
+period, used only to choose settings by mean monthly log loss.
+\textbf{January 2025--August 2026} (20 folds, 70,055 flights) is the test
+period: each month is predicted by a model refit on all earlier flights
+(84,772 to 151,201), and every model, Gemma included, is scored on these
+same flights. Twenty test months matter because monthly ROC-AUC ranges from
+0.773 to 0.854. Test months were scored after both selection rounds; the
+second round used 2024 alone and moved headline metrics by at most 0.003.
+
+\section{Baseline}
+
+\paragraph{Historical data baseline.}
+The proposal used the historical delay rate for each route and scheduled
+hour, falling back to the carrier average. The experiments used local
+hour and carrier, then the carrier average and overall training rate as
+fallbacks (Figure~\ref{fig:baseline-examples}(a)).
+
+\paragraph{LLM baseline.}
+We ran Gemma~4 locally via Ollama with fixed weights. The prompt supplied
+the training delay rate and the target flight's features at the two-hour
+cutoff, and Gemma~4 returned the probability of a delay of at least 15
+minutes (Figure~\ref{fig:baseline-examples}(b)). An exploratory study on
+1,000 sampled test flights tried up to 256 labeled examples and thinking
+budgets; examples did not help. The reported setting (26B, no examples,
+thinking off) was fixed in advance and scored on all 70,055 test flights.
+
+\section{Model}
+
+We compared three models on the full feature set and the same monthly
+test folds to see whether added flexibility improves delay prediction.
+
+\paragraph{Logistic regression.}
+Our inexpensive, interpretable reference models delay log-odds as a
+linear function of the inputs. Within each training fold, we fitted
+one-hot encoding, numeric median imputation with missing-value
+indicators, and numeric standardization.
+
+\paragraph{Neural network.}
+A multilayer perceptron with 64 ReLU units in one hidden layer tested
+whether nonlinearity improved predictions on the same encoded inputs.
+We averaged probabilities across three random seeds.
+
+\paragraph{Gradient-boosted trees.}
+Scikit-learn's \texttt{HistGradientBoostingClassifier} adds trees
+sequentially to reduce prediction loss and learn thresholds and
+interactions, such as inbound delay exceeding scheduled turnaround.
+It handles categories and missing values natively. We trained without
+class weights and assessed calibration on held-out predictions.
+
+\section{Systems and toolchains}
+
+\paragraph{Reproducible environment and workflow.}
+We used \textbf{Git} to version the source code, pipeline scripts, and dependency
+lockfile. The \texttt{.python-version} file and \textbf{uv} lockfile (\texttt{uv.lock}) ensure everyone
+can recreate the development environment. We also make our entire pipeline into
+numerious numbered scripts, so outsiders can reproduce our result with same
+inputs and settings using a few lines of commands.
+
+\paragraph{Validation and cleaning.}
+\textbf{Pandera}'s \textbf{Polars} schemas check required columns, data types, value ranges,
+and consistency across fields before feature construction. During
+preprocessing, we normalize timestamps to UTC, deduplicate weather reports,
+and quarantine conflicting observations.
+
+\paragraph{Efficient processing and storage.}
+\textbf{Polars} \textbf{\texttt{LazyFrame}} transformations let the pipeline plan filters and
+column selections before executing them. \textbf{DuckDB} builds time-bounded joins
+and aggregations for airport activity and inbound aircraft. We store the
+filtered records, final departure table, and model predictions in \textbf{Parquet}.
+
+\paragraph{Data lineage and experiment tracking.}
+The preparation stage writes row counts and a JSON manifest with the \textbf{Git}
+commit, a flag for uncommitted source edits, package versions, pipeline
+settings, and SHA-256 hashes of inputs and outputs. The evaluation script
+logs model settings and metrics to \textbf{MLflow} backed by SQLite. Each model run
+records the data manifest hash, so its scores can be traced to the dataset
+and settings that produced them.
+
+\paragraph{Practices that caught mistakes.}
+\emph{Benchmarking caught a resource bug.} On an 18-core laptop,
+hyperparameter selection ran far slower than documented (154 of 360 fits in
+52 minutes, 151 threads): the thread cap set in the main process never reached
+joblib's workers, so each claimed every core. We capped threads inside each
+worker, ran the largest jobs first and checkpointed finished fits. Since a
+benchmark measures one workload on one machine, we measured worker sizes (one
+single-threaded worker per core was fastest) and size the pool from usable
+cores. One month of fits fell from 202\,s to 20\,s and full selection from
+about 40 to 3 minutes, with all 75 candidate scores identical and the same
+settings chosen.
+\emph{A shared test cohort changed a result.} An early LLM study chose its
+setting on 1,000 sampled test flights and reported 0.785 ROC-AUC. Requiring
+every model to use identical flight IDs and outcomes, checked by a cohort
+fingerprint, we reran that fixed setting on all 70,055 flights: 0.733
+([0.727, 0.739]), outside the sampled interval [0.751, 0.820].
+
+\section{Results}
+
+We used expanding monthly folds, fitting on earlier flights only. We
+selected settings by mean monthly log loss in 2024 and evaluated January
+2025 through August 2026 (20 months, 70,055 flights, 18.0\% late).
+Reported confidence intervals are 95\% bootstraps that resample whole days.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lp{0.35\linewidth}rrr@{}}
+\hline
+Model & Selected settings & ROC-AUC & PR-AUC & Brier \\
+\hline
+Historical baseline & / & 0.708 & 0.323 & 0.136 \\
+LLM baseline & Gemma~4 26B, zero-shot & 0.733 & 0.375 & 0.135 \\
+Logistic regression & $C=0.01$ & 0.792 & 0.507 & 0.116 \\
+Neural network & 64 units, $L_2=10^{-4}$, 3 seeds & 0.823 & 0.636 & 0.101 \\
+Boosted trees & Rate 0.02, 31 leaves, min. 200 flights per leaf, $L_2=1$, 300 trees
+  & \textbf{0.828} & \textbf{0.648} & \textbf{0.099} \\
+\hline
+\end{tabular}
+\end{center}
+
+The neural network gained 0.031 ROC-AUC over logistic regression
+(95\% CI [0.027, 0.034]). Boosted trees gained another 0.005
+([0.003, 0.007]) and led the network in 19 of 20 months. We selected
+the trees as the final model. Their gain over the historical baseline
+was 0.120 ([0.114, 0.125]). Their PR-AUC roughly doubled from 0.323
+to 0.648, and their Brier score fell from 0.136 to 0.099. The gains
+therefore extended to identifying late flights and to the accuracy of
+the predicted probabilities.
+
+\section{Ablation study}
+
+We added feature tiers cumulatively under the two-hour cutoff and
+10-minute reporting lag. Figure~\ref{fig:feature-tier-ablation} in the
+appendix plots binary test ROC-AUC by tier.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lp{0.42\linewidth}rr@{}}
+\hline
+Tier & Added inputs & Logistic & Trees \\
+\hline
+Schedule & Carrier, route, calendar, and scheduled traffic & 0.712 & 0.720 \\
++ PIT today & Delay and share late among earlier departures & 0.733 & 0.739 \\
++ Inbound aircraft & Status, known delay, and scheduled turnaround & 0.791 & 0.824 \\
++ Weather & Wind, visibility, precipitation, and report age & 0.792 & 0.828 \\
+\hline
+Leaky control & All tiers plus information past the cutoff & 0.857 & 0.889 \\
+\hline
+\end{tabular}
+\end{center}
+
+Inbound aircraft features gave both models their largest gain, adding
+0.085 ROC-AUC for trees and 0.058 for logistic regression. The gap
+between the models widened from 0.006 to 0.033 at that step. This
+suggests that trees make better use of combinations such as a late
+inbound aircraft and a short scheduled turnaround. Recent airport
+activity added 0.019 for trees, and weather added 0.004 after the other
+tiers. These gains depend on the order in which the tiers were added.
+
+As a cross-check, shuffling each tier within test months in the full
+tree model reduced ROC-AUC most for inbound aircraft (0.183), followed
+by schedule (0.028), airport activity (0.027), and weather (0.007).
+This measures the fitted model's reliance on each tier.
+The leakage control reached 0.889, a gain of 0.061 from allowing
+information past the cutoff.
+
+\section{Limitations}
+
+\subsection{Single-airport evaluation}
+We evaluated operated departures from PIT. Airports with different
+traffic patterns, carrier mixes, or runway layouts may require different
+features or calibration. Future work should hold out entire airports
+to test transferability and assess whether local retraining helps.
+
+\subsection{Missing operations data}
+The model uses airport conditions and flight-specific information
+available at the two-hour cutoff, including recent PIT departures,
+local weather, and the inbound aircraft's status. Even with clear
+weather and the aircraft at the gate, a departure can be delayed by a
+missing crew member, a last-minute maintenance check, an air traffic
+control restriction, or an accident that closes a runway. The model
+can pick up disruptions once they affect observed airport activity,
+but the available inputs may miss their first effects. Future work could
+test whether timestamped airline and air traffic control feeds improve
+predictions when those signals are available by the cutoff.
+
+\subsection{Changes in airport and airline operations}
+Route changes, airline schedule updates, and airport upgrades can
+shift delay patterns over time. A deployed system should monitor
+monthly ROC-AUC and calibration, retrain regularly on recent data,
+and validate each update on a later time window before deployment.
+
+\section{Conclusion}
+
+Two hours before departure, boosted trees rank PIT delay risk well above
+the historical baseline (ROC-AUC 0.828 against 0.708; Brier 0.136 to
+0.099), mostly through the inbound aircraft's status, while a general LLM
+reaches 0.733 without training. The two-hour cutoff, rolling monthly
+evaluation, a shared test cohort and versioned data make these numbers
+reproducible and comparable.
+
+\clearpage
+\appendix
+\section{Work distribution}
+
+\paragraph{Charlie Chan.}
+Set up the repository structure and shared Python environment. Led
+the data download and preprocessing pipeline, which retrieves flight,
+weather, and runway records, validates and cleans the inputs, and
+produces the Parquet departure table used for modelling.
+
+\paragraph{Xinran Li.}
+Led the machine-learning workstream, covering the training and
+comparison of logistic regression, the neural network, and
+gradient-boosted trees. Compared how the models performed as
+additional feature tiers became available.
+
+\paragraph{Andrew Liao.}
+Led the LLM baseline. This work covered the Gemma~4 prompts, the
+selection of labeled training examples for in-context learning, and
+the comparison of the resulting delay probabilities with the other
+models on the same test flights.
+
+\paragraph{Mark Tan.}
+Built the first validated data pipeline, whose leakage rules (two-hour
+cutoff, 10-minute reporting lag, quarantine of conflicting weather reports
+and a leaky control) were carried into the final pipeline. Fixed thread
+oversubscription in hyperparameter search, ran the final 20-month evaluation
+with every model on the same test flights, and built the public results
+dashboard.
+
+All four team members contributed to the presentation and written report.
+
+\section{Baseline examples}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{minipage}[c]{0.43\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/historical-baseline.png}\par
+    \small (a) Historical data baseline
+  \end{minipage}
+  \hfill
+  \begin{minipage}[c]{0.54\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/gemma-baseline.png}\par
+    \small (b) Gemma~4 baseline
+  \end{minipage}
+  \caption{Illustrative predictions for a departure delay of 15 minutes
+    or more. In (a), the carrier's rate is 25\% at 7~a.m. and 20\% overall,
+    which is the fallback when there is no history for that hour.
+    In (b), the prompt and the 30\% output are illustrative; the reported
+    setting used no examples.}
+  \label{fig:baseline-examples}
+\end{figure}
+
+\clearpage
+\section{Feature-tier ablation}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{figures/feature-tier-ablation.png}
+  \caption{Binary test ROC-AUC by cumulative feature tier. The dashed
+    line shows the historical baseline (0.708). The hatched bar shows
+    the boosted-tree leakage control, which used information past the
+    prediction cutoff.}
+  \label{fig:feature-tier-ablation}
+\end{figure}
+
+\end{document}
