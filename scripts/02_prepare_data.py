@@ -1,6 +1,6 @@
 """Validate the raw data and build the time-sorted PIT departure feature table.
 
-Writes data/processed/pit_departures.parquet (one row per operated departure),
+Writes data/clean/pit_departures.parquet (one row per operated departure),
 row_counts.csv (rows after every step) and manifest.json (inputs, code state,
 settings). The table is not split: the modelling side builds rolling monthly
 folds from it.

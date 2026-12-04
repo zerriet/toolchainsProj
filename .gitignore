@@ -28,3 +28,7 @@ mlflow.db
 
 # Static resources (course materials, personal notes)
 resources/
+
+# Submission build: the zip and the 250 MB LLM call log are built locally, not committed
+dist/
+llm/calls.jsonl
