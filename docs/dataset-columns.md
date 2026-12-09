@@ -1,6 +1,6 @@
 # PIT departure table columns
 
-`data/processed/pit_departures.parquet` has one row per **operated** PIT
+`data/clean/pit_departures.parquet` has one row per **operated** PIT
 departure (cancelled flights excluded, diverted flights included), sorted by
 `UTC_CRSDepTime`. For a departure scheduled at T, the cutoff is C = T − 2 h. An
 observed event (gate departure, arrival, weather report) is used only if it

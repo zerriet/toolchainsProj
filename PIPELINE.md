@@ -67,9 +67,9 @@ The script validates the raw files, then:
 
 | Output | Contents |
 |---|---|
-| `data/processed/pit_departures.parquet` | One row per operated PIT departure, sorted by scheduled UTC departure |
-| `data/processed/row_counts.csv` | Rows after every step |
-| `data/processed/manifest.json` | Git commit, input hashes, settings and row counts; log it with each MLflow run |
+| `data/clean/pit_departures.parquet` | One row per operated PIT departure, sorted by scheduled UTC departure |
+| `data/clean/row_counts.csv` | Rows after every step |
+| `data/clean/manifest.json` | Git commit, input hashes, settings and row counts; log it with each MLflow run |
 | `data/filtered/bts_legs.parquet`, `asos_reports.parquet` | Intermediate legs and reports, for inspection |
 
 The table contains no scaling, imputation or encoding: fit those per fold.

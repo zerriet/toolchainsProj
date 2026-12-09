@@ -1,9 +1,141 @@
-# FlightDelayPredictor
+# Is Your Flight Already Late?
 
-## Is Your Flight Already Late?
+**Predicting departure delays at Pittsburgh International Airport (PIT) two hours before take-off.**
 
-Team 17's final project for **06-763 Systems and Toolchains for AI Engineers**.  
-We ask: **two hours before a scheduled departure from Pittsburgh (PIT), can we predict whether the flight will depart at least 15 minutes late, and how much do airport conditions, inbound aircraft, and weather improve on the schedule alone?** The intended users are travelers and airport or airline operations staff.
+Two hours before a scheduled PIT departure, can we predict whether the flight
+will leave at least 15 minutes late, and how much do airport conditions, the
+inbound aircraft and the weather add to the schedule alone? We built a
+leakage-safe pipeline over U.S. Bureau of Transportation Statistics (BTS)
+flight records, PIT weather reports (ASOS) and runway data from 2023-01 to
+2026-08, compared trained models with a local LLM, and made every number
+reproducible from the repository. It is aimed at travellers and airport or
+airline operations staff. A course project for **06-763 Systems and Toolchains
+for AI Engineers, Carnegie Mellon University** (Team 17).
+
+**Live results dashboard:** https://ashy-smoke-0a5d3e200.3.azurestaticapps.net
+(presentation deck at [`/presentation/`](https://ashy-smoke-0a5d3e200.3.azurestaticapps.net/presentation/))
+
+## Key results
+
+Held-out test period **2025-01 to 2026-08**: 20 monthly folds, **70,055
+departures**, 18.0% of them 15+ minutes late. Settings were chosen on 2024 only.
+
+| | ROC-AUC (late ≥ 15 min) |
+|---|---|
+| Hour × carrier baseline (timetable only) | 0.708 |
+| Logistic regression, all tiers | 0.792 |
+| Small neural network (MLP, 3 seeds), all tiers | 0.823 |
+| **Gradient-boosted trees, all tiers** | **0.828** |
+| Local LLM, Gemma 4 26B via Ollama (no training, no examples) | 0.733 (95% CI 0.727–0.739) |
+
+- **Best model vs baseline:** boosted trees gain **+0.120 ROC-AUC** (95% day-bootstrap
+  CI 0.114–0.125); PR-AUC rises from 0.323 to 0.648 and the Brier score falls from
+  0.136 to 0.099.
+- **What each feature group adds** (boosted trees, cumulative): schedule 0.720 →
+  + PIT airport today 0.739 → **+ inbound aircraft 0.824** → + weather 0.828. A
+  deliberately leaky control that uses post-cutoff information reaches 0.889, the
+  size of the trap the two-hour cutoff avoids.
+- **Trained models vs LLM:** on the same flights Gemma scores 0.733 for 15+ min
+  and 0.712 for 60+ min delays, against 0.828 and 0.833 for boosted trees.
+- **Reproducible:** `scripts/reproduce_results.py` refits every model from the
+  clean data and recomputes the LLM results from the logged calls; all 84 reported
+  numbers match.
+
+Sources: [`docs/modeling/CURRENT_RESULTS.json`](docs/modeling/CURRENT_RESULTS.json)
+(verified snapshot, also as [`CURRENT_RESULTS.md`](docs/modeling/CURRENT_RESULTS.md)),
+[`docs/modeling/MODELING_RESULTS.md`](docs/modeling/MODELING_RESULTS.md) (method,
+importance and error analysis), [`llm/README.md`](llm/README.md) (LLM calls and
+results), [`revisionHistory.md`](revisionHistory.md) (R31–R32: verification and
+reproduction).
+
+## Pipeline
+
+```mermaid
+flowchart LR
+    A[01_download<br/>BTS, ASOS, runways] --> B[02_prepare_data<br/>validated, leakage-safe<br/>feature table]
+    B --> C[04_select<br/>settings on 2024]
+    C --> D[05_evaluate<br/>20 monthly test folds]
+    D --> E[06_figures]
+    D --> F[07_analysis<br/>importance, errors]
+    D --> M[08_mlp<br/>3-seed network]
+    D --> G[08_llm_icl<br/>Gemma via Ollama]
+    G --> H[09_llm_results]
+```
+
+Every feature uses only information published at least 10 minutes before the
+cutoff (scheduled departure − 2 h). Evaluation uses rolling-origin monthly folds,
+and every model is scored on the same flights, checked by flight-ID fingerprints.
+
+**Tech stack:** Python 3.13 · uv · pytest · Polars · pandas · DuckDB · PyArrow /
+Parquet · Pandera · scikit-learn · MLflow · Matplotlib · Ollama (Gemma 4) ·
+Next.js/React and Astro (dashboard and deck) · Azure Static Web Apps.
+
+## Quickstart
+
+```bash
+uv sync                                              # Python 3.13 + locked dependencies
+uv run pytest -q                                     # 100 tests
+
+# Build the data from public sources (~1.1 GB download), then train and evaluate
+uv run python scripts/01_download.py --start 2023-01 --end 2026-08
+uv run python scripts/02_prepare_data.py --start 2023-01 --end 2026-08
+uv run python scripts/04_select.py
+uv run python scripts/05_evaluate.py --task binary
+
+uv run mlflow ui --backend-store-uri sqlite:///mlflow.db   # browse the logged runs
+```
+
+`data/` and the 250 MB LLM call log are not in Git. The course submission zip
+ships them, and there `uv run python scripts/reproduce_results.py` regenerates
+and checks every reported number (see [below](#for-graders-reproduce-our-numbers)).
+The full run order is under [How to run](#how-to-run); the data pipeline is
+described in [PIPELINE.md](PIPELINE.md).
+
+## Team and roles
+
+Course project for 06-763 at Carnegie Mellon University. As in the report's
+work distribution:
+
+| Team member | Led / worked on |
+|---|---|
+| Charlie Chan | Repository structure and shared Python environment; led the data download and preprocessing pipeline (flight, weather and runway records, validation, cleaning, the Parquet departure table) |
+| Xinran Li | Led the machine-learning workstream: logistic regression, the neural network and gradient-boosted trees, and the feature-tier comparison |
+| Andrew Liao | Led the LLM baseline: Gemma 4 prompts, in-context example selection, and comparison with the other models on the same test flights |
+| Mark Tan | First validated data pipeline and its leakage rules; thread-oversubscription fix in hyperparameter search; final 20-month evaluation on one shared test cohort; public results dashboard |
+
+All four contributed to the presentation and written report.
+
+## Limitations and next steps
+
+- **Single airport.** Only PIT departures were evaluated; other airports may need
+  different features or calibration. Next: hold out whole airports to test transfer.
+- **No real-time operations data.** Crew, maintenance and air-traffic-control
+  information is not available at the cutoff, so departures before 09:00 (ROC-AUC
+  0.647) and flights whose aircraft is already at PIT (0.626) are the hardest to
+  rank. Next: test timestamped airline and ATC feeds.
+- **Operations change over time.** Route and schedule changes can shift delay
+  patterns; a deployed system should monitor monthly ROC-AUC and calibration and
+  retrain on recent data.
+- **Test months seen twice.** Test months were scored after both rounds of
+  setting selection; the second round used 2024 alone and moved headline metrics
+  by at most 0.003.
+
+Sources: [`docs/modeling/MODELING_RESULTS.md`](docs/modeling/MODELING_RESULTS.md)
+sections 2, 5 and 6; the written report, [`report/main.tex`](report/main.tex).
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `scripts/` | Numbered pipeline steps (01–12), `reproduce_results.py`, submission tooling |
+| `src/` | Downloaders, data preparation, dataset loader, models, metrics, LLM prompting |
+| `tests/` | pytest suite (timing rules, folds, cohort checks, exports) |
+| `docs/` | Data dictionaries, modelling results and figures |
+| `llm/` | Every logged Gemma call behind a reported number |
+| `UI/`, `presentation/` | Results dashboard (Next.js) and presentation deck (Astro) |
+| `report/` | Written report (LaTeX) and its figures |
+| `legacy/` | The first, superseded pipeline, kept as the validation reference |
+| `notebooks/` | Early data exploration |
 
 ## For graders: reproduce our numbers
 
@@ -55,19 +187,6 @@ recomputed from the logged calls above. To re-run inference itself, install
 | `docs/modeling/CURRENT_RESULTS.json` | Every reported number with cohort and code fingerprints |
 | `report/`, `presentation/`, `UI/` | Written report, presentation deck, results dashboard |
 
-## Team and responsibilities
-
-As in the report's work distribution:
-
-| Team member | Led / worked on |
-|---|---|
-| Charlie Chan | Repository structure and shared Python environment; led the data download and preprocessing pipeline (flight, weather and runway records, validation, cleaning, the Parquet departure table) |
-| Xinran Li | Led the machine-learning workstream: logistic regression, the neural network and gradient-boosted trees, and the feature-tier comparison |
-| Andrew Liao | Led the LLM baseline: Gemma 4 prompts, in-context example selection, and comparison with the other models on the same test flights |
-| Mark Tan | First validated data pipeline and its leakage rules; thread-oversubscription fix in hyperparameter search; final 20-month evaluation on one shared test cohort; public results dashboard |
-
-All four contributed to the presentation and written report.
-
 ## How to run
 
 Run the steps **in order** from the repository root. Each step reads files the
@@ -81,7 +200,7 @@ Install [uv](https://docs.astral.sh/uv/), then:
 
 ```bash
 uv sync                 # Python 3.13 and the locked dependencies
-uv run pytest -q        # 89 tests, about 10 s
+uv run pytest -q        # 100 tests, about 10-30 s
 ```
 
 ### 1. Data pipeline (scripts 01–02)
