@@ -1,6 +1,6 @@
 # Flight delay dataset and dataloader
 
-The pipeline writes one table, `data/processed/pit_departures.parquet`, sorted
+The pipeline writes one table, `data/clean/pit_departures.parquet`, sorted
 by scheduled UTC departure. It is not split. Build rolling-origin folds by
 choosing time windows on it: train on every month before the test month, then
 test on that month.
