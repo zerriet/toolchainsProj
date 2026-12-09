@@ -1,0 +1,8 @@
+/* Scoped to the results sections. */
+:is(#xr-models, #xr-tiers, #xr-classes, #xr-llm) .xr-split { align-items: start; }
+:is(#xr-models, #xr-tiers, #xr-classes, #xr-llm) .xr-steps { display: flex; flex-direction: column; gap: 1.25rem; }
+:is(#xr-models, #xr-tiers, #xr-classes, #xr-llm) .xr-step p { margin: 0.25rem 0 0; color: var(--text-secondary); line-height: 1.45; }
+:is(#xr-models, #xr-tiers, #xr-classes, #xr-llm) .xr-step .hero-number { font-size: 3rem; }
+:is(#xr-models, #xr-tiers, #xr-classes, #xr-llm) .xr-points { margin: 1rem 0 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.6rem; color: var(--text-secondary); line-height: 1.45; }
+:is(#xr-models, #xr-tiers, #xr-classes, #xr-llm) .xr-points strong { color: var(--text-primary); }
+#xr-models .xr-current-conclusion { color: var(--text-secondary); line-height: 1.45; }

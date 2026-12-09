@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<base href="../../../index.html">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controlled presentation runtime fixture</title>
+<meta name="description" content="Team 17: predicting PIT departure delays two hours ahead. One scrolling page that prints to a single PDF.">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<!-- Written by scripts/10_export_dashboard.py; a plain script so the page also opens from file://. -->
+<script src="public/data/data.js"></script>
+<link rel="stylesheet" href="presentation/shared/styles.css">
+</head>
+<body>
+<main id="app"></main>
+<script src="presentation/config.js"></script>
+<script>
+// Runtime invariants use a stable configuration, independent of the team lineup.
+Presentation.config.printAppendix = false;
+Presentation.config.sections = [
+  "problem", "approach", "considerations", "selection", "overview", "tiers", "over-time", "explore", "llm",
+].map(id => ({ id, minutes: id === "llm" ? 1 : 2, presenter: "", enabled: true, placement: "main" }));
+Presentation.config.contributions = [{
+  script: "presentation/contributions/example.js", style: "presentation/contributions/example.css",
+}];
+Presentation.config.sections.push(
+  { id: "example", minutes: 0, enabled: false, placement: "appendix" },
+  { id: "example-custom", minutes: 0, enabled: false, placement: "appendix" });
+Presentation.presets.sevenMinutes = [
+  ...["problem", "approach", "overview", "llm"].map(id => ({ id, minutes: id === "llm" ? 1 : 2, enabled: true, placement: "main" })),
+  ...["considerations", "selection", "tiers", "over-time", "explore"].map(id => ({ id, minutes: 2, enabled: true, placement: "appendix" })),
+];
+</script>
+<script src="presentation/shared/metrics.js"></script>
+<script src="presentation/shared/components.js"></script>
+<script src="presentation/runtime.js"></script>
+<script src="presentation/sections/problem.js"></script>
+<script src="presentation/sections/approach.js"></script>
+<script src="presentation/sections/considerations.js"></script>
+<script src="presentation/sections/selection.js"></script>
+<script src="presentation/sections/overview.js"></script>
+<script src="presentation/sections/tiers.js"></script>
+<script src="presentation/sections/over-time.js"></script>
+<script src="presentation/sections/explore.js"></script>
+<script src="presentation/sections/llm.js"></script>
+<script>Presentation.start();</script>
+</body>
+</html>

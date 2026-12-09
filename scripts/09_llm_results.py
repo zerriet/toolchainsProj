@@ -42,6 +42,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.llm.icl import reference_probs
+from src.ml_model.cohort import assert_same, write as write_cohort
 from src.ml_model.folds import load_table, monthly_folds
 from src.ml_model.metrics import day_bootstrap, scores
 from src.ml_model.tasks import make_labels, n_classes
@@ -112,8 +113,12 @@ def day_ci(days, y, P, metric, n_boot, seed=0) -> tuple[float, float]:
 def build_predictions(rec: pd.DataFrame, ref_path: Path, task: str) -> pd.DataFrame:
     n = n_classes(task)
     df = load_table()
+    if "flight_id" in rec:
+        expected_ids = df.loc[rec["row"].to_numpy(), "flight_id"].to_numpy()
+        if not np.array_equal(expected_ids, rec["flight_id"].to_numpy()):
+            raise ValueError("saved LLM replies belong to different flight identities; do not reuse a stale run")
     rows = np.sort(rec["row"].unique())
-    pred = df.loc[rows, ["FlightDate", "month_start", "sched_hour_local", TARGET]].copy()
+    pred = df.loc[rows, ["flight_id", "FlightDate", "month_start", "sched_hour_local", TARGET]].copy()
     pred["y"] = make_labels(pred[TARGET].to_numpy(), task)
     folds = monthly_folds(df, "2025-01", "2026-12")
     ref = reference_probs(df, folds, pd.read_parquet(ref_path)).loc[rows]
@@ -144,7 +149,11 @@ def config_stats(rec: pd.DataFrame, cfg: dict) -> pd.DataFrame:
         forced=("forced", "mean"), sec_per_pred=("wall_s", "mean"),
         output_tokens=("output_tokens", "mean"), max_prompt_tokens=("prompt_tokens", "max"))
     expected = np.where(stats["think"] == "off", cfg["n_off"], cfg["n_think"]) * n_months
-    stats["complete"] = stats["n_pred"] >= expected
+    if cfg.get("all_test_flights"):
+        expected_rows = {int(row) for rows in cfg["test_rows"].values() for row in rows}
+        stats["complete"] = [set(rec.loc[rec["config"] == name, "row"]) == expected_rows for name in stats.index]
+    else:
+        stats["complete"] = stats["n_pred"] >= expected
     return stats
 
 
@@ -404,7 +413,7 @@ def report(run_dir, cfg, summary, stats, figs, best, models, task) -> None:
         "## Setup",
         "",
         f"- Models: {', '.join(label(m) for m in models)} (Ollama, temperature 0).",
-        f"- Test flights: {cfg['n_off']} random flights per month × {len(cfg['months'])} months "
+        f"- Test flights: {'all reference flights; nominal per-month cap unused' if cfg.get('all_test_flights') else str(cfg['n_off']) + ' random flights per month'} × {len(cfg['months'])} months "
         f"({cfg['months'][0]} .. {cfg['months'][-1]}), the same folds as `05_evaluate.py`.",
         f"- Examples: {', '.join(map(str, cfg['shots']))}, drawn from the {cfg['example_months']} months "
         f"before each test month (labels already known), {t['examples']}, nested {nested}.",
@@ -489,7 +498,7 @@ def report(run_dir, cfg, summary, stats, figs, best, models, task) -> None:
               f"- `{task}/predictions.parquet`, `{task}/summary.csv`, `{task}/fold_metrics.csv`: same format "
               f"as `results/{task}/` from `05_evaluate.py`",
               "- `tables/*.csv`: the tables above", "- `figures/*.png`", "- `raw.jsonl`: every reply",
-              "- `run_config.json`: settings and the sampled test rows", ""]
+              "- `run_config.json`: settings and the planned evaluation rows", ""]
     (run_dir / "RESULTS.md").write_text("\n".join(lines))
 
 
@@ -520,7 +529,12 @@ def main() -> None:
     pred = build_predictions(rec, reference, task)
     stats = config_stats(rec, cfg)
     summary, folds = summarize(pred, stats, args.n_boot, task)
+    if cfg.get("all_test_flights"):
+        assert_same(pd.read_parquet(reference), pred, "LLM results")
+        if not stats["complete"].all():
+            raise ValueError("full-cohort LLM inference is incomplete; resume 08 before publishing")
     pred.to_parquet(out / "predictions.parquet")
+    write_cohort(out / "cohort.json", pred)
     summary.to_csv(out / "summary.csv", index=False)
     folds.to_csv(out / "fold_metrics.csv", index=False)
     figs = figures(summary, pred, models, run_dir / "figures", task)

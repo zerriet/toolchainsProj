@@ -1,0 +1,95 @@
+<section class="slide" id="data-preparation">
+  <header>
+    <div class="kicker">05 · How we worked as a team · Workstream 02 / 04</div>
+    <h2 class="title">Data preparation</h2>
+    <h3 class="ws-subheading">
+      Define the target. Use information available at prediction time.
+    </h3>
+    <p class="lede">
+      We prepared BTS flight records and ASOS weather reports to predict
+      departure delay using information available two hours before departure.
+    </p>
+  </header>
+  <div
+    class="prep-pipeline"
+    aria-label="Data pipeline: validate raw BTS and ASOS records, clean and normalize them, generate four feature tiers, then publish the departure table."
+  >
+    <div class="prep-top">
+      <article class="box ws-panel">
+        <span class="ws-label">01 · Validation</span>
+        <h3>Check the raw records</h3>
+        <p>
+          Validate column types, required fields, value ranges and consistency.
+          Identify duplicate and conflicting records before feature
+          construction.
+        </p>
+      </article>
+      <span class="prep-arrow" aria-hidden="true">
+        →
+      </span>
+      <article class="box ws-panel">
+        <span class="ws-label">02 · Cleaning</span>
+        <h3>Make records consistent</h3>
+        <p>
+          Convert flight times to UTC; consolidate weather reports and
+          quarantine conflicts. Exclude cancelled departures from the final prediction targets.
+        </p>
+      </article>
+    </div>
+    <div class="prep-down" aria-hidden="true">
+      ↓
+    </div>
+    <section class="prep-features" aria-label="Feature generation">
+      <header>
+        <span class="ws-label">03 · Feature generation</span>
+        <h3>Add context to each flight</h3>
+        <p>
+          We added four types of context to help explain why a flight might be
+          delayed.
+        </p>
+      </header>
+      <div class="grid cols-2 feature-overview">
+        <article class="box ws-panel">
+          <span class="feature-icon" aria-hidden="true">◷</span><span class="ws-label">Schedule</span>
+          <h3>Flight and traffic context</h3>
+          <p>
+            When and where the flight departs, its airline, and how busy the
+            airport is expected to be around departure.
+          </p>
+        </article>
+        <article class="box ws-panel">
+          <span class="feature-icon" aria-hidden="true">↗</span><span class="ws-label">Airport activity</span>
+          <h3>Delays earlier in the day</h3>
+          <p>
+            How the airport has been performing so far, including recent delays
+            and flights still waiting to depart.
+          </p>
+        </article>
+        <article class="box ws-panel">
+          <span class="feature-icon" aria-hidden="true">✈</span><span class="ws-label">Inbound aircraft</span>
+          <h3>Readiness of the incoming plane</h3>
+          <p>
+            Where the aircraft is, whether it is already delayed, and how much
+            turnaround time is planned.
+          </p>
+        </article>
+        <article class="box ws-panel">
+          <span class="feature-icon" aria-hidden="true">☂</span><span class="ws-label">Weather</span>
+          <h3>Conditions at the airport</h3>
+          <p>
+            Wind, visibility, rain and other weather conditions that could
+            affect departure.
+          </p>
+        </article>
+      </div>
+      <aside class="ws-decision">
+        <strong>T − 2 h</strong>
+        <p>
+          All observed information is restricted to what could be available two
+          hours before departure.
+        </p>
+      </aside>
+    </section>
+    
+  </div>
+</section>

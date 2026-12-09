@@ -1,0 +1,22 @@
+{
+  "name": "flight-delay-presentation-astro",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "sync-data": "node tools/sync-data.mjs"
+  },
+  "dependencies": {
+    "astro": "^6.0.0",
+    "chart.js": "4.4.1"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.1"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

@@ -202,5 +202,8 @@ def reference_probs(df: pd.DataFrame, folds, predictions: pd.DataFrame,
                             predictions["dep_delay_minutes"].to_numpy(float), equal_nan=True)
     if not (dates_ok and delays_ok):
         raise ValueError("reference predictions do not line up with this feature table")
+    if "flight_id" in predictions and "flight_id" in df:
+        if not np.array_equal(df.loc[idx, "flight_id"].to_numpy(), predictions["flight_id"].to_numpy()):
+            raise ValueError("reference flight identities do not match the feature table")
     cols = [c for c in predictions.columns if c.rsplit("__p", 1)[0] in models]
     return pd.DataFrame(predictions[cols].to_numpy(), columns=cols, index=idx)

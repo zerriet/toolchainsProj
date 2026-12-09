@@ -1,0 +1,107 @@
+<section class="slide" id="xr-llm">
+  <header>
+    <div class="kicker">11 · Results · LLM extension</div>
+    <h2 class="title">
+      A general LLM beats the baseline, but trained models win
+    </h2>
+    <p class="lede">
+      A local Gemma 4 model (Ollama, temperature 0) gets the same honest
+      features as a CSV row and returns a probability. No training. Scored on
+      all 70,055 test flights, the same flights as every other model.
+    </p>
+  </header>
+  <div class="grid cols-2 xr-split">
+    <figure class="card box">
+      <figcaption>
+        <div>
+          <h3>ROC-AUC on all 70,055 test flights, departs 15+ min late</h3>
+          <p class="sub">
+            Gemma 4 26B: 0.733 (95% CI 0.727–0.739); 0.090–0.099 below boosted
+            trees. Intervals resample whole days.
+          </p>
+        </div>
+        <button class="toggle" type="button">
+          Show table
+        </button>
+      </figcaption>
+      <div class="chart" style="height: 260px;">
+        <canvas
+          data-chart="xr-llm-0"
+          aria-label="A general LLM beats the baseline, but trained models win"
+          role="img"
+        ></canvas>
+      </div>
+      <div style="display: none;">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th class="num">ROC-AUC</th>
+                <th class="num">95% CI</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Hour × carrier baseline</td>
+                <td class="num">0.708</td>
+                <td class="num">0.701 to 0.715</td>
+              </tr>
+              <tr>
+                <td>Gemma 4 26B, no examples, thinking off</td>
+                <td class="num">0.733</td>
+                <td class="num">0.727 to 0.739</td>
+              </tr>
+              <tr>
+                <td>Logistic regression</td>
+                <td class="num">0.792</td>
+                <td class="num">0.786 to 0.798</td>
+              </tr>
+              <tr>
+                <td>Boosted trees</td>
+                <td class="num">0.828</td>
+                <td class="num">0.823 to 0.834</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </figure>
+    <div class="xr-steps">
+      <ul class="xr-points">
+        <li>
+          <strong>Full test set:</strong> Gemma 26B reaches 0.733, above the
+          baseline (0.708) but well below logistic regression (0.792) and
+          boosted trees (0.828). Every reply was readable.
+        </li>
+        <li>
+          <strong>Exploratory sample (1,000 flights):</strong> only the largest
+          model beat the baseline and examples in the prompt did not help;
+          thinking raised 26B from 0.709 to 0.792 on 100 flights (wide
+          intervals).
+        </li>
+        <li>
+          <strong>60+ min delays (full test set):</strong> Gemma 26B 0.712
+          (0.703–0.721) vs boosted trees 0.833 and baseline 0.688.
+        </li>
+        <li>
+          <strong>Takeaway:</strong> on structured tabular data, a small trained
+          model is far better and far cheaper than prompting a general LLM.
+        </li>
+      </ul>
+      <div class="notice warning">
+        ⚠ Exploratory: the sample results come from an earlier study whose best
+        setting was picked on its own test flights. The sample's 0.785 for 26B
+        does not carry over to the full test set (0.733).
+      </div>
+    </div>
+  </div>
+  <p class="evidence slice-note">
+    Source: scripts/08_llm_icl.py --all-test-flights and 09_llm_results.py
+    (full test set, llm/calls.jsonl); Andrew Liao's exploratory study,
+    llm/exploratory/ (sample bullet) · Evaluation period: 2025-01 to 2026-08 ·
+    Sample size: 70,055 flights for both tasks; exploratory: 1,000 (two classes),
+    100 (thinking) · Metric definitions: ROC-AUC with 95%
+    intervals resampling whole days
+  </p>
+</section>
